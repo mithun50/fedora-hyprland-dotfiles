@@ -223,6 +223,15 @@ step_dev() {
     bash "$K/install.sh" --no-modify-path   # ~/.local/bin is already on PATH (bash + fish)
     rm -rf "$K"
   fi
+
+  log "ngrok (official static binary) -> ~/.local/bin"
+  if ! command -v ngrok >/dev/null; then
+    local N; N="$(mktemp -d)"
+    curl -fsSL -o "$N/ngrok.tgz" https://bin.equinox.io/c/bNyj1mQVY4c/ngrok-v3-stable-linux-amd64.tgz
+    tar -xzf "$N/ngrok.tgz" -C "$N" && install -Dm755 "$N/ngrok" "$HOME/.local/bin/ngrok"
+    rm -rf "$N"
+    echo "  -> run: ngrok config add-authtoken <token from dashboard.ngrok.com>"
+  fi
 }
 
 # ---------------------------------------------------------------------------

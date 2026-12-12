@@ -2,6 +2,7 @@
 
 ## 2026-12-12
 ### Added
+- **ngrok** in the `dev` step
 - **Kiro CLI** (official installer, checksum-verified) in the `dev` step
 - **Discord** (RPM Fusion) and **WhatsApp via ZapZap** (Flathub); Flathub enabled
 - New `apps` step: Discord and ZapZap don't autostart and quit on close (no tray); Discord's autostart file kept read-only
