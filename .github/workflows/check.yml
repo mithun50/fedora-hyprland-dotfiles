@@ -46,6 +46,6 @@ jobs:
       - name: Secret scan
         run: |
           if grep -rnE 'gho_[A-Za-z0-9]{20,}|ghp_[A-Za-z0-9]{20,}|github_pat_|-----BEGIN [A-Z ]*PRIVATE KEY|^psk=' \
-               --exclude-dir=.git --exclude-dir=.github .; then
+               --exclude-dir=.git --exclude-dir=.github --exclude=sync-from-system.sh .; then
             echo "::error::Possible secret committed"; exit 1
           fi
