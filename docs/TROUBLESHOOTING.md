@@ -1,0 +1,145 @@
+# Troubleshooting & fixes
+
+Every problem hit while setting up this laptop: the symptom, the evidence from the logs, and the fix that's in this repo.
+
+---
+
+## 1. NVIDIA driver installed but GPU unused
+
+**Symptom:** `nvidia-smi` → *"couldn't communicate with the NVIDIA driver"*. `modinfo nvidia` → *module not found*.
+
+**Cause:** `akmod-nvidia` was installed, but its kernel module had never been built for the running kernel. `kernel-devel` existed only for a newer, half-installed kernel.
+
+**Fix** (`install.sh nvidia`):
+```bash
+sudo akmods --force                 # build the module for every installed kernel
+sudo dracut -f --kver <version>     # rebuild that kernel's boot image (initramfs)
+```
+Check: `nvidia-smi` lists the RTX 4050.
+
+---
+
+## 2. `dracut` fails: *"incorrect library version (expecting 1.5.7; actual 1.6.0)"*
+
+**Cause:** an interrupted earlier update left `zstd` 1.5.7 alongside `libzstd` 1.6.0, with about 850 packages out of date. The newer kernel had **no initramfs**, so booting it would have failed (LUKS needs the initramfs to unlock).
+
+**Fix:** keep the default boot entry on the working kernel, run `sudo dnf upgrade --refresh`, rebuild the initramfs, and only then make the new kernel the default. `install.sh repos` always does the full upgrade first.
+
+> Never set a kernel as default until `/boot/initramfs-<version>.img` exists.
+
+---
+
+## 3. zram service fails to restart after changing its config
+
+**Symptom:** `systemd-zram-setup@zram0` fails, and `/dev/zram0` disappears after `zramctl --reset`.
+
+**Fix:**
+```bash
+sudo swapoff /dev/zram0
+sudo zramctl --reset /dev/zram0
+sudo cat /sys/class/zram-control/hot_add     # recreates /dev/zram0
+sudo systemctl restart systemd-zram-setup@zram0
+```
+It always comes up cleanly on the next boot.
+
+---
+
+## 4. Black screen after waking from sleep / opening the lid
+
+**Symptom:** the laptop wakes up (the logs show a resume in under a second) but the panel stays black. Only the power button helps.
+
+**Evidence:**
+```
+i915 … [CONNECTOR:eDP-1] … Failed to enable link training
+i915 … [transcoder A] PSR aux error
+```
+
+**Cause:** after `s2idle` (the only sleep mode this HP's firmware offers, see `/sys/power/mem_sleep`), the Intel driver can't re-establish the eDP link to the panel. Panel Self Refresh (PSR) makes it worse.
+
+**Fixes (layered):**
+1. `i915.enable_psr=0` kernel arg (`install.sh nvidia`). This removes the PSR errors.
+2. `/usr/lib/systemd/system-sleep/50-hyprland-wake-screen`: after every resume, turns the display off and on again (DPMS) to force a fresh link.
+3. Link training still failed on this panel, so **suspend is avoided entirely**:
+   - lid closed → logind `lock` (Caelestia lock) plus a Hyprland lid bind that turns the screen off (`/etc/systemd/logind.conf.d/10-lid-lock.conf`, `hypr-user.lua`)
+   - idle auto-suspend disabled (`shell.json`)
+   - `SUPER+SHIFT+L` = lock + screen off
+
+> Don't use **Suspend** in the power menu on this machine.
+
+**If the screen is ever stuck black:** don't hold the power button. Press `Ctrl+Alt+F3`, then `Ctrl+Alt+F1`/`F2` to switch to a text console and back, which forces a modeset. Or log in on the text console and run `reboot`.
+
+---
+
+## 5. `suspend-then-hibernate` / "hibernation" problems
+
+Caelestia's defaults call `suspendThenHibernate`. Hibernation needs a disk swap at least as big as RAM, but this machine only has **zram** (compressed swap in RAM), which can't hold a hibernation image. Everything is switched to lock + screen off instead (see #4).
+
+---
+
+## 6. Hyprland config errors after edits
+
+| Error | Fix |
+|---|---|
+| `unknown config key misc.vfr` | Removed in Hyprland 0.57 (low frame rate when idle is now the default). Delete the line |
+| "hyprland-guiutils is not installed" popup | `sudo dnf install hyprland-guiutils` |
+
+Check with `hyprctl configerrors` (no output = fine).
+
+---
+
+## 7. Wi-Fi: phone hotspot seen but never connects
+
+**Evidence:**
+```
+CTRL-EVENT-AUTH-REJECT … auth_type=3 status_code=15
+SAE password mismatch reported by supplicant
+no secrets: No agents were available for this request
+```
+
+**Causes:**
+1. **Wrong saved password** (the phone's hotspot password had changed).
+2. Hyprland has no NetworkManager *secret agent*, so it can't pop up a "re-enter password" dialog and just fails silently.
+3. The hotspot's WPA2/WPA3 mixed mode: Linux tries WPA3 (SAE) first, and some phones reject it.
+
+**Fix:**
+```bash
+nmcli connection delete "<SSID>"
+nmcli connection add type wifi ifname wlo1 con-name "<SSID>" ssid "<SSID>" \
+  wifi-sec.key-mgmt wpa-psk wifi-sec.psk "<password>" wifi-sec.pmf disable
+nmcli connection up "<SSID>"
+```
+Or click the network in Caelestia's bar. Caelestia asks for a password only for networks it doesn't know yet, so delete a stale saved profile first.
+
+---
+
+## 8. Discord / WhatsApp keep running after `SUPER+Q`
+
+Both minimize to the tray by default. Fixed by `install.sh apps`:
+- Discord: `~/.config/discord/settings.json` → `MINIMIZE_TO_TRAY=false`, `OPEN_ON_STARTUP=false`
+- ZapZap: `~/.var/app/com.rtosta.zapzap/config/ZapZap/ZapZap.conf` → `[system] quit_in_close=true`
+
+**Discord quirk:** when it self-updates (into `~/.config/discord/app-<ver>/`), it rewrites `~/.config/autostart/discord.desktop` with `Hidden=false`, ignoring its own setting. The repo replaces that file with a `Hidden=true` version and makes it read-only (`chmod 444`). This Hyprland session doesn't run XDG autostart entries anyway (`xdg-desktop-autostart.target` is inactive).
+
+---
+
+## 9. Duplicate `adb` warning in `flutter doctor`
+
+Fedora's `android-tools` and the SDK's `platform-tools` both ship `adb`, and two versions fight over devices. Fedora's copy was removed; the SDK's `adb`/`fastboot` are on PATH.
+
+---
+
+## 10. Java 21 not available
+
+Fedora 45 only ships `java-25-openjdk`. Current Gradle and the Android Gradle Plugin work with it, so Flutter is pointed at it with `flutter config --jdk-dir /usr/lib/jvm/java-25-openjdk`.
+
+---
+
+## 11. Building Caelestia on Fedora
+
+There are no Fedora packages for Caelestia, `libcava` or `m3shapes`, and the `gmanka/caelestia` COPR has no Fedora 45 builds. `scripts/install-caelestia.sh` builds them:
+- **libcava**: the `LukashonakV/cava` fork (same source as Arch's `libcava`), SHA-256 pinned
+- **m3shapes**: `soramanew/m3shapes`
+- **caelestia-shell**: installed with `INSTALL_LIBDIR=lib/caelestia` to match the shell's hard-coded `/usr/lib/caelestia`
+- **caelestia-cli**: wheel built with `python -m build`, plus `materialyoucolor` from pip
+
+Fedora path fixes in `execs.lua`: polkit agent → `hyprpolkitagent`; geoclue agent → `/usr/libexec/geoclue-2.0/demos/agent`.

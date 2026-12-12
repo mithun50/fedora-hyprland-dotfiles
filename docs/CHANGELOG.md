@@ -1,0 +1,41 @@
+# Changelog
+
+## 2026-12-12
+### Added
+- **Kiro CLI** (official installer, checksum-verified) in the `dev` step
+- **Discord** (RPM Fusion) and **WhatsApp via ZapZap** (Flathub); Flathub enabled
+- New `apps` step: Discord and ZapZap don't autostart and quit on close (no tray); Discord's autostart file kept read-only
+- `scripts/sync-from-system.sh`: copies live configs back into the repo, with a secret scan
+- CI workflow: shellcheck, syntax checks, JSON validation, secret scan
+- Docs: troubleshooting, usage guide, changelog
+- Memory optimisation: Firefox memory policy, MGLRU `min_ttl_ms=1000`, unneeded services disabled, cups/pcscd/avahi/Docker socket-activated
+- Automatic power profile: performance on AC, balanced on battery (udev + service)
+- Modern CLI tools: bat, ripgrep, fd, tldr, duf, ncdu; fzf previews
+
+### Changed
+- Lid close → lock + screen off instead of suspend (eDP link training fails after s2idle)
+- Idle auto-suspend disabled; `SUPER+SHIFT+L` = lock + screen off
+- Display scale 100% → **125%**
+
+### Fixed
+- Black screen on resume: `i915.enable_psr=0` and a wake hook that turns the display off and on (see TROUBLESHOOTING #4)
+- Hotspot Wi-Fi failing (stale password, WPA3/SAE) (see #7)
+
+## 2026-12-11
+### Added
+- Login: auto-login into Hyprland, then Caelestia lock; lock screen uses the wallpaper
+- fish + starship + zoxide/fzf/eza as the default shell
+- Flutter, Android SDK + emulator, Java 25, VS Code + extensions, Docker CE, git defaults
+- Google as Firefox's default search engine
+- hyprmod settings GUI
+
+### Fixed
+- `misc.vfr` config error (removed in Hyprland 0.57); `hyprland-guiutils` installed
+- Duplicate `adb` (Fedora `android-tools` removed in favour of SDK platform-tools)
+
+## 2026-12-10
+### Added
+- Initial setup: full system upgrade, NVIDIA akmod for kernel 7.3.8 + initramfs
+- zram 100% RAM, zstd, zram sysctl tuning
+- tuned + tuned-ppd + thermald, fstrim timer, faster boot
+- Caelestia shell built from source (libcava, m3shapes, shell, cli), fonts, Caelestia Hyprland dots

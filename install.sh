@@ -6,14 +6,14 @@
 #   ./install.sh            # everything, in order
 #   ./install.sh <step>...  # run only some steps, e.g. ./install.sh system home
 #
-# Steps: repos packages nvidia fonts caelestia system home dev wallpapers git
+# Steps: repos packages nvidia fonts caelestia system home dev apps wallpapers git
 #
 # Safe to re-run: every step is idempotent. Run as your normal user (it uses sudo).
 set -euo pipefail
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 FEDORA="$(rpm -E %fedora)"
-ALL_STEPS=(repos packages nvidia fonts caelestia system home dev wallpapers git)
+ALL_STEPS=(repos packages nvidia fonts caelestia system home dev apps wallpapers git)
 
 log()  { printf '\n\033[1;36m==> %s\033[0m\n' "$*"; }
 warn() { printf '\033[1;33m!! %s\033[0m\n' "$*"; }
@@ -215,6 +215,45 @@ step_dev() {
 
   log "VS Code extensions"
   code --install-extension Dart-Code.flutter --install-extension Dart-Code.dart-code >/dev/null || true
+
+  log "Kiro CLI (official installer, checksum-verified, installs to ~/.local/bin)"
+  if ! command -v kiro-cli >/dev/null; then
+    local K; K="$(mktemp -d)"
+    curl -fsSL https://cli.kiro.dev/install -o "$K/install.sh"
+    bash "$K/install.sh" --no-modify-path   # ~/.local/bin is already on PATH (bash + fish)
+    rm -rf "$K"
+  fi
+}
+
+# ---------------------------------------------------------------------------
+step_apps() {
+  log "Discord: no autostart, closing really quits (no tray)"
+  local DS="$HOME/.config/discord/settings.json"
+  mkdir -p "$(dirname "$DS")"; [[ -f "$DS" ]] || echo '{}' > "$DS"
+  python3 -I - "$DS" <<'PY'
+import json, sys, pathlib
+p = pathlib.Path(sys.argv[1]); d = json.loads(p.read_text() or "{}")
+d.update({"OPEN_ON_STARTUP": False, "MINIMIZE_TO_TRAY": False, "START_MINIMIZED": False})
+p.write_text(json.dumps(d, indent=2))
+PY
+  # Discord rewrites its autostart entry on self-update even with OPEN_ON_STARTUP=false
+  local DA="$HOME/.config/autostart/discord.desktop"; mkdir -p "$(dirname "$DA")"
+  [[ -f "$DA" ]] && chmod u+w "$DA"
+  printf '[Desktop Entry]\nType=Application\nName=Discord\nHidden=true\nX-GNOME-Autostart-enabled=false\n' > "$DA"
+  chmod 444 "$DA"
+
+  log "WhatsApp (ZapZap): closing really quits, no autostart"
+  local ZC="$HOME/.var/app/com.rtosta.zapzap/config/ZapZap/ZapZap.conf"
+  mkdir -p "$(dirname "$ZC")"; touch "$ZC"
+  python3 -I - "$ZC" <<'PY'
+import configparser, sys
+path = sys.argv[1]
+c = configparser.ConfigParser(interpolation=None); c.optionxform = str
+c.read(path)
+c.setdefault("system", {})
+c["system"].update({"quit_in_close": "true", "start_system": "false", "start_background": "false"})
+with open(path, "w") as f: c.write(f, space_around_delimiters=False)
+PY
 }
 
 # ---------------------------------------------------------------------------

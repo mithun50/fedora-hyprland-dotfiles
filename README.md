@@ -9,7 +9,9 @@ cd fedora-hyprland-dotfiles
 ./install.sh system home  # or just some steps
 ```
 
-Steps (run in this order by default): `repos packages nvidia fonts caelestia system home dev wallpapers git`. Each step can be run again safely. Existing home files are backed up to `~/.dotfiles-backup-<date>` before they're replaced. **Reboot when it finishes.**
+Steps (run in this order by default): `repos packages nvidia fonts caelestia system home dev apps wallpapers git`. Each step can be run again safely. Existing home files are backed up to `~/.dotfiles-backup-<date>` before they're replaced. **Reboot when it finishes.**
+
+📚 **Docs:** [Troubleshooting & fixes](docs/TROUBLESHOOTING.md) · [Usage guide](docs/USAGE.md) · [Changelog](docs/CHANGELOG.md)
 
 ---
 
@@ -64,9 +66,16 @@ Personal overrides live in `~/.config/caelestia/` and survive updates to the Cae
 ### Dev
 - **Flutter** (stable) in `~/development/flutter`, **Android SDK** in `~/Android/Sdk` (latest platform, build-tools, emulator, `Pixel_API36` AVD), Java 25
 - **VS Code** (Microsoft repo) + Flutter/Dart extensions
-- **Discord** (RPM Fusion) and **WhatsApp** via ZapZap (Flathub)
+- **Kiro CLI** (AWS AI coding assistant), installed with the official checksum-verified installer into `~/.local/bin`
 - **Docker CE** + Compose + Buildx (starts when first used; your user is in the `docker` group)
 - `gh`, git defaults (`main`, merge on pull, VS Code as editor)
+
+### Apps
+| App | Source | Behaviour |
+|---|---|---|
+| Discord | RPM Fusion | Doesn't start at login; `SUPER+Q` **quits** it (no tray). The autostart file is kept read-only because Discord rewrites it on self-update |
+| WhatsApp | [ZapZap](https://flathub.org/apps/com.rtosta.zapzap) (Flathub) | Same: no autostart, closing quits. Downloads go to `~/Downloads` |
+| Flathub | — | Enabled, so you can `flatpak install flathub <app>` |
 
 ---
 
@@ -94,12 +103,26 @@ Full list: `~/.config/hypr/hyprland/keybinds.lua` and `~/.config/hypr/variables.
 ## Layout
 
 ```
-install.sh                 end-to-end installer (steps above)
-scripts/install-caelestia.sh   builds libcava, m3shapes, caelestia-shell, caelestia-cli
-home/                      copied into ~   (configs: hypr, caelestia, fish, autostart overrides, nvidia-run)
-system/                    copied into /   (zram, sysctl, logind, autologin, firefox policy,
-                                            udev + service + script for auto power profile,
-                                            resume hook, MGLRU tmpfiles, VS Code repo)
+install.sh                       end-to-end installer (steps above)
+scripts/install-caelestia.sh     builds libcava, m3shapes, caelestia-shell, caelestia-cli
+scripts/sync-from-system.sh      copies live configs from this machine back into the repo
+home/                            copied into ~   (hypr, caelestia, fish, autostart blockers, nvidia-run)
+system/                          copied into /   (zram, sysctl, logind, autologin, firefox policy,
+                                                  udev + service + script for auto power profile,
+                                                  resume hook, MGLRU tmpfiles, VS Code repo)
+docs/                            troubleshooting, usage guide, changelog
+.github/workflows/check.yml      CI: shellcheck + syntax checks + secret scan on every push
+```
+
+## Keeping the repo up to date
+
+Changed something on the laptop (for example in hyprmod, `hypr-user.lua` or `shell.json`)? Sync it back:
+
+```bash
+cd ~/fedora-hyprland-dotfiles
+./scripts/sync-from-system.sh   # copies live configs in and refuses to continue if it spots a secret
+git diff                         # review
+git commit -am "update configs" && git push
 ```
 
 ## Notes

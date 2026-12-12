@@ -1,0 +1,93 @@
+# Usage guide
+
+Day-to-day reference for this setup.
+
+## Desktop
+
+| Want to… | Do |
+|---|---|
+| Open an app | Tap `SUPER`, type its name |
+| Change wallpaper (recolours the whole desktop) | Launcher → `>wallpaper`, or `caelestia wallpaper -f ~/Pictures/Wallpapers/<file>` |
+| Random wallpaper | `caelestia wallpaper -r` |
+| Change Hyprland settings with a GUI | Launcher → **HyprMod** (saves to `~/.config/hypr/hyprland-gui.lua`) |
+| Change apps for the keybinds | `~/.config/caelestia/hypr-vars.lua` |
+| Add your own Hyprland settings | `~/.config/caelestia/hypr-user.lua` |
+| Change idle / lock behaviour | `~/.config/caelestia/shell.json` |
+| Restart the shell if it glitches | `CTRL+SUPER+ALT+R` |
+| Check config errors | `hyprctl configerrors` |
+
+### Scaling
+125% is set in `hypr-user.lua` (`hl.monitor({ output = "eDP-1", …, scale = 1.25 })`). Use `1.5` for bigger, `1` for native.
+
+### Lid & sleep
+- Close the lid: locks and turns the screen off (the laptop stays awake)
+- `SUPER+SHIFT+L`: the same, without closing the lid
+- For long trips in a bag, **shut down**. Suspend isn't used (see [TROUBLESHOOTING](TROUBLESHOOTING.md#4-black-screen-after-waking-from-sleep--opening-the-lid))
+
+## NVIDIA
+
+```bash
+nvidia-smi                 # GPU status
+nvidia-run <app>           # run an app on the RTX 4050 (PRIME offload)
+nvidia-run vkcube          # quick test
+```
+Steam: set launch options to `nvidia-run %command%`.
+
+## Power
+
+The profile follows the charger automatically (performance when plugged in, balanced on battery). Check or override:
+```bash
+tuned-adm active
+journalctl -t power-profile-auto -n 5      # recent automatic switches
+```
+A manual change from Caelestia's toggle holds until the next plug/unplug.
+
+## Memory
+
+```bash
+free -h            # overview
+zramctl            # compressed swap usage
+btop               # live per-process view
+```
+zram is the swap; under memory pressure the kernel compresses pages instead of freezing. Firefox unloads idle tabs automatically.
+
+## Terminal (fish)
+
+| Keys / command | Does |
+|---|---|
+| `→` / `Ctrl+F` | Accept the grey suggestion |
+| `Ctrl+R` | Fuzzy search history |
+| `Ctrl+T` | Fuzzy-pick a file (with preview) |
+| `Alt+C` | Fuzzy-jump into a subfolder |
+| `cd <name>` | zoxide: jump to your most-used matching folder |
+| `cdi` | zoxide: interactive fuzzy folder picker |
+| `cat` → `bat`, `df` → `duf`, `du` → `ncdu` | Nicer replacements (abbreviations) |
+| `rg`, `fd`, `tldr <cmd>` | Fast grep, fast find, short examples |
+| `gs ga gc gp gl lg` | git status / add / commit / push / log / lazygit |
+
+Personal aliases go in `~/.config/caelestia/user-config.fish`.
+
+## Development
+
+```bash
+flutter doctor                              # should be all ✓
+flutter create app && cd app && flutter run
+flutter emulators --launch Pixel_API36
+adb devices
+kiro-cli                                    # AWS Kiro AI assistant (log in on first run)
+docker run --rm hello-world                 # Docker starts on demand
+```
+
+## Apps
+- **Discord / WhatsApp (ZapZap):** `SUPER+Q` really quits them; they never start at login
+- **WhatsApp downloads:** `~/Downloads` (change in ZapZap → Settings → Downloads)
+- **More apps:** `flatpak install flathub <app-id>` or `sudo dnf install <pkg>`
+
+## Updating the system
+
+```bash
+sudo dnf upgrade --refresh      # packages + kernel (NVIDIA module rebuilds automatically)
+flatpak update                  # ZapZap and other Flatpaks
+cd ~/.local/src/caelestia-shell && git pull   # then re-run scripts/install-caelestia.sh
+```
+After a kernel update, check that `nvidia-smi` still works after the reboot. If it doesn't: `sudo akmods --force && sudo dracut -f`.
