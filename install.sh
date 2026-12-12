@@ -49,7 +49,7 @@ PKGS_DESKTOP=(
   kitty foot fuzzel dolphin firefox pavucontrol qt6ct gnome-keyring
   grim slurp swappy wl-clipboard cliphist gpu-screen-recorder gammastep trash-cli
   ddcutil brightnessctl lm_sensors NetworkManager libnotify glib2
-  plasma-workspace-wallpapers
+  plasma-workspace-wallpapers discord flatpak
 )
 PKGS_CAELESTIA_BUILD=(
   quickshell-git cmake ninja-build meson gcc-c++ git
@@ -77,6 +77,10 @@ step_packages() {
   # --allowerasing: RPM Fusion ffmpeg replaces Fedora's ffmpeg-free
   sudo dnf install -y --allowerasing \
     "${PKGS_DESKTOP[@]}" "${PKGS_CAELESTIA_BUILD[@]}" "${PKGS_SYSTEM[@]}" "${PKGS_SHELL[@]}" "${PKGS_DEV[@]}"
+
+  log "Flathub + Flatpak apps (WhatsApp via ZapZap)"
+  sudo flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+  sudo flatpak install -y --noninteractive flathub com.rtosta.zapzap
 }
 
 # ---------------------------------------------------------------------------

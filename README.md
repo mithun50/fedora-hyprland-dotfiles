@@ -64,6 +64,7 @@ Personal overrides live in `~/.config/caelestia/` and survive updates to the Cae
 ### Dev
 - **Flutter** (stable) in `~/development/flutter`, **Android SDK** in `~/Android/Sdk` (latest platform, build-tools, emulator, `Pixel_API36` AVD), Java 25
 - **VS Code** (Microsoft repo) + Flutter/Dart extensions
+- **Discord** (RPM Fusion) and **WhatsApp** via ZapZap (Flathub)
 - **Docker CE** + Compose + Buildx (starts when first used; your user is in the `docker` group)
 - `gh`, git defaults (`main`, merge on pull, VS Code as editor)
 
