@@ -1,0 +1,107 @@
+# fedora-hyprland-dotfiles
+
+My Fedora 45 + Hyprland + [Caelestia](https://github.com/caelestia-dots/shell) setup for a hybrid **Intel + NVIDIA RTX 4050** laptop (HP, 15.6" 1080p 144 Hz, LUKS + btrfs). The repo includes the configs and an install script that rebuilds the whole machine from a fresh Fedora install.
+
+```bash
+git clone https://github.com/mithun50/fedora-hyprland-dotfiles.git
+cd fedora-hyprland-dotfiles
+./install.sh              # everything
+./install.sh system home  # or just some steps
+```
+
+Steps (run in this order by default): `repos packages nvidia fonts caelestia system home dev wallpapers git`. Each step can be run again safely. Existing home files are backed up to `~/.dotfiles-backup-<date>` before they're replaced. **Reboot when it finishes.**
+
+---
+
+## What's inside
+
+### Desktop
+| | |
+|---|---|
+| Compositor | Hyprland 0.57 (Lua config) from the `lionheartp/Hyprland` COPR |
+| Shell | Caelestia (Quickshell), built from source along with `libcava` and `m3shapes` |
+| Config | Caelestia's Hyprland dots, plus overrides in `~/.config/caelestia/` |
+| Scaling | 125%, the same as Windows' default on a 15.6" 1080p panel |
+| Login | Plasma Login auto-logs into Hyprland, then Caelestia locks right away (the LUKS passphrase still protects boot) |
+| Lock screen | Caelestia lock using the current wallpaper |
+| Settings GUI | `hyprmod` (GTK4) writes to `~/.config/hypr/hyprland-gui.lua` |
+
+Personal overrides live in `~/.config/caelestia/` and survive updates to the Caelestia dots:
+- `hypr-vars.lua`: apps (kitty, Firefox, VS Code, Dolphin), cursor, sleep key
+- `hypr-user.lua`: NVIDIA env, 125% scale, lid switch, lock at startup
+- `shell.json`: idle timeouts, lock wallpaper
+- `user-config.fish`: shell aliases, fzf
+
+### NVIDIA (hybrid)
+- RPM Fusion `akmod-nvidia`, built for every installed kernel (`akmods --force` + `dracut`)
+- The Intel iGPU drives the panel to save battery. Run apps on the RTX with `nvidia-run <app>` (PRIME offload)
+- `nvidia-suspend` / `nvidia-resume` / `nvidia-hibernate` / `nvidia-powerd` services enabled
+- NVIDIA + Intel VA-API video decoding, and full ffmpeg from RPM Fusion
+
+### Memory and swap
+- **zram** at 100% of RAM with zstd (`/etc/systemd/zram-generator.conf`)
+- Kernel tuning for zram (`/etc/sysctl.d/99-zram-perf.conf`): `swappiness=180`, `page-cluster=0`, adjusted watermarks
+- **MGLRU thrashing protection** (`min_ttl_ms=1000`) keeps the desktop responsive when memory is low
+- Firefox policy: unload tabs when memory is low, load tabs only when clicked, no process prelaunch, GPU video decoding, Google as the default search engine
+- Unneeded services turned off (abrt, ModemManager, stratisd, rsyslog, gssproxy, KDE push daemon). cups, pcscd, avahi and Docker now start only when needed (socket activation)
+
+### Power and performance
+- `tuned` + `tuned-ppd` (power-profiles API used by Caelestia's toggle), `thermald`, `fstrim.timer`
+- **Automatic profile:** charger plugged in → *performance*; on battery → *balanced*. A udev rule runs `power-profile-auto` on every plug/unplug and at boot
+- Hyprland `direct_scanout` for fullscreen games; `NetworkManager-wait-online` disabled for faster boot
+
+### Laptop fixes (HP + Intel eDP)
+| Problem | Fix |
+|---|---|
+| Black screen after resume (`i915 … Failed to enable link training`, `PSR aux error`) | `i915.enable_psr=0` kernel arg, plus `/usr/lib/systemd/system-sleep/50-hyprland-wake-screen`, which turns the display off and on again after resume to force a fresh link |
+| The link still fails after s2idle (the only sleep mode the firmware offers) | **Lid closed = lock + screen off, no suspend** (`/etc/systemd/logind.conf.d/10-lid-lock.conf` + lid binds in Hyprland). Auto-suspend is off; `SUPER+SHIFT+L` = lock + screen off |
+| `suspend-then-hibernate` can't work, because zram can't hold a hibernation image | Hibernation is never used |
+
+### Terminal
+- **fish**, the default shell: suggestions as you type, completions, syntax highlighting
+- starship prompt, `eza` (ls), `zoxide` (`cd` / `cdi` fuzzy jump), `fzf` (`Ctrl+R` history, `Ctrl+T` files with preview, `Alt+C` dirs), `bat`, `ripgrep`, `fd`, `tldr`, `duf`, `ncdu`, `lazygit`, `btop`
+
+### Dev
+- **Flutter** (stable) in `~/development/flutter`, **Android SDK** in `~/Android/Sdk` (latest platform, build-tools, emulator, `Pixel_API36` AVD), Java 25
+- **VS Code** (Microsoft repo) + Flutter/Dart extensions
+- **Docker CE** + Compose + Buildx (starts when first used; your user is in the `docker` group)
+- `gh`, git defaults (`main`, merge on pull, VS Code as editor)
+
+---
+
+## Keybinds (SUPER = Windows key)
+
+| Keys | Action | Keys | Action |
+|---|---|---|---|
+| `SUPER` | Launcher | `SUPER+T` | Terminal |
+| `SUPER+W` | Firefox | `SUPER+C` | VS Code |
+| `SUPER+E` | Files | `SUPER+Q` | Close window |
+| `SUPER+F` | Fullscreen | `SUPER+ALT+Space` | Float |
+| `SUPER+1…0` | Workspace | `SUPER+ALT+1…0` | Move window to workspace |
+| `SUPER+Arrows` | Focus | `SUPER+SHIFT+Arrows` | Move window |
+| `SUPER+L` | Lock | `SUPER+SHIFT+L` | Lock + screen off |
+| `CTRL+ALT+Del` | Power menu | `SUPER+N` | Sidebar |
+| `SUPER+V` | Clipboard history | `SUPER+.` | Emoji picker |
+| `Print` | Screenshot | `SUPER+SHIFT+S` | Region screenshot |
+| `CTRL+ALT+R` | Record screen | `SUPER+SHIFT+C` | Colour picker |
+| `SUPER+S` | Scratchpad | `CTRL+SUPER+ALT+R` | Restart shell |
+
+Full list: `~/.config/hypr/hyprland/keybinds.lua` and `~/.config/hypr/variables.lua`.
+
+---
+
+## Layout
+
+```
+install.sh                 end-to-end installer (steps above)
+scripts/install-caelestia.sh   builds libcava, m3shapes, caelestia-shell, caelestia-cli
+home/                      copied into ~   (configs: hypr, caelestia, fish, autostart overrides, nvidia-run)
+system/                    copied into /   (zram, sysctl, logind, autologin, firefox policy,
+                                            udev + service + script for auto power profile,
+                                            resume hook, MGLRU tmpfiles, VS Code repo)
+```
+
+## Notes
+- Contains no passwords or Wi-Fi keys. Set those up on each machine.
+- `system/etc/plasmalogin.conf.d/10-autologin.conf` uses `@USER@`, which `install.sh` replaces with your username.
+- Avoid **Suspend** in the power menu on this laptop, because of the eDP issue above. Lock / Shutdown / Reboot are fine.

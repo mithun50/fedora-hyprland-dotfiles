@@ -1,0 +1,247 @@
+#!/usr/bin/env bash
+# Fedora + Hyprland + Caelestia — end-to-end setup
+# Target: Fedora 45, Intel iGPU + NVIDIA RTX (hybrid laptop), LUKS + btrfs.
+#
+# Usage:
+#   ./install.sh            # everything, in order
+#   ./install.sh <step>...  # run only some steps, e.g. ./install.sh system home
+#
+# Steps: repos packages nvidia fonts caelestia system home dev wallpapers git
+#
+# Safe to re-run: every step is idempotent. Run as your normal user (it uses sudo).
+set -euo pipefail
+
+REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+FEDORA="$(rpm -E %fedora)"
+ALL_STEPS=(repos packages nvidia fonts caelestia system home dev wallpapers git)
+
+log()  { printf '\n\033[1;36m==> %s\033[0m\n' "$*"; }
+warn() { printf '\033[1;33m!! %s\033[0m\n' "$*"; }
+
+[[ $EUID -ne 0 ]] || { echo "Run as your normal user, not root."; exit 1; }
+grep -q '^ID=fedora' /etc/os-release || { echo "This script targets Fedora."; exit 1; }
+sudo -v
+
+# ---------------------------------------------------------------------------
+step_repos() {
+  log "dnf: parallel downloads"
+  grep -q '^max_parallel_downloads' /etc/dnf/dnf.conf || echo 'max_parallel_downloads=10' | sudo tee -a /etc/dnf/dnf.conf >/dev/null
+
+  log "Repos: RPM Fusion, COPRs, VS Code, Docker"
+  sudo dnf install -y \
+    "https://mirrors.rpmfusion.org/free/fedora/rpmfusion-free-release-${FEDORA}.noarch.rpm" \
+    "https://mirrors.rpmfusion.org/nonfree/fedora/rpmfusion-nonfree-release-${FEDORA}.noarch.rpm" || true
+  sudo dnf copr enable -y errornointernet/quickshell   # quickshell-git (Caelestia needs the git build)
+  sudo dnf copr enable -y lionheartp/Hyprland          # hyprland, hyprpolkitagent, hyprmod, guiutils
+  sudo dnf copr enable -y atim/starship                # starship prompt
+  sudo rpm --import https://packages.microsoft.com/keys/microsoft.asc
+  sudo install -Dm644 "$REPO/system/etc/yum.repos.d/vscode.repo" /etc/yum.repos.d/vscode.repo
+  sudo dnf config-manager addrepo --overwrite --from-repofile=https://download.docker.com/linux/fedora/docker-ce.repo
+
+  log "Full system upgrade (a half-applied upgrade breaks dracut/zstd)"
+  sudo dnf upgrade -y --refresh
+}
+
+# ---------------------------------------------------------------------------
+PKGS_DESKTOP=(
+  hyprland hyprland-guiutils hyprpolkitagent hyprpicker hyprmod
+  xdg-desktop-portal-hyprland xdg-desktop-portal-gtk
+  kitty foot fuzzel dolphin firefox pavucontrol qt6ct gnome-keyring
+  grim slurp swappy wl-clipboard cliphist gpu-screen-recorder gammastep trash-cli
+  ddcutil brightnessctl lm_sensors NetworkManager libnotify glib2
+  plasma-workspace-wallpapers
+)
+PKGS_CAELESTIA_BUILD=(
+  quickshell-git cmake ninja-build meson gcc-c++ git
+  qt6-qtbase-devel qt6-qtbase-private-devel qt6-qtdeclarative-devel qt6-qtshadertools-devel
+  qt6-qtmultimedia-devel qt6-qtimageformats qt6-qtmultimedia qt6-qtsvg
+  libqalculate-devel pipewire-devel aubio-devel lm_sensors-devel cava
+  fftw-devel iniparser-devel pulseaudio-libs-devel alsa-lib-devel ncurses-devel autoconf-archive
+  python3-build python3-installer python3-hatchling python3-hatch-vcs python3-pillow python3-pip
+)
+PKGS_SYSTEM=(
+  tuned tuned-ppd thermald
+  ffmpeg libva-nvidia-driver intel-media-driver libva-utils vulkan-tools mesa-demos
+)
+PKGS_SHELL=(
+  fish starship eza zoxide direnv fzf lazygit bat ripgrep fd-find tldr duf ncdu btop fastfetch
+)
+PKGS_DEV=(
+  code java-25-openjdk-devel clang cmake ninja-build pkgconf-pkg-config gtk3-devel xz-devel
+  libstdc++-devel unzip which file curl gh
+  docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+)
+
+step_packages() {
+  log "Packages"
+  # --allowerasing: RPM Fusion ffmpeg replaces Fedora's ffmpeg-free
+  sudo dnf install -y --allowerasing \
+    "${PKGS_DESKTOP[@]}" "${PKGS_CAELESTIA_BUILD[@]}" "${PKGS_SYSTEM[@]}" "${PKGS_SHELL[@]}" "${PKGS_DEV[@]}"
+}
+
+# ---------------------------------------------------------------------------
+step_nvidia() {
+  log "NVIDIA driver (akmod) for every installed kernel"
+  sudo dnf install -y akmod-nvidia xorg-x11-drv-nvidia-cuda xorg-x11-drv-nvidia-power
+  sudo akmods --force
+  for k in /lib/modules/*; do
+    kv="$(basename "$k")"
+    [[ -f "/boot/vmlinuz-$kv" ]] && sudo dracut -f --kver "$kv"
+  done
+  sudo systemctl enable nvidia-suspend.service nvidia-hibernate.service nvidia-resume.service nvidia-powerd.service
+
+  log "Kernel args: disable Intel Panel Self Refresh (black screen after resume)"
+  sudo grubby --update-kernel=ALL --args="i915.enable_psr=0"
+}
+
+# ---------------------------------------------------------------------------
+step_fonts() {
+  log "Fonts: Material Symbols, Rubik, Caskaydia Cove NF, JetBrains Mono NF"
+  local F="$HOME/.local/share/fonts/caelestia" T
+  T="$(mktemp -d)"; mkdir -p "$F"
+  curl -fsSL -o "$F/MaterialSymbolsRounded.ttf"  "https://github.com/google/material-design-icons/raw/master/variablefont/MaterialSymbolsRounded%5BFILL,GRAD,opsz,wght%5D.ttf"
+  curl -fsSL -o "$F/MaterialSymbolsOutlined.ttf" "https://github.com/google/material-design-icons/raw/master/variablefont/MaterialSymbolsOutlined%5BFILL,GRAD,opsz,wght%5D.ttf"
+  curl -fsSL -o "$F/Rubik.ttf"        "https://github.com/google/fonts/raw/main/ofl/rubik/Rubik%5Bwght%5D.ttf"
+  curl -fsSL -o "$F/Rubik-Italic.ttf" "https://github.com/google/fonts/raw/main/ofl/rubik/Rubik-Italic%5Bwght%5D.ttf"
+  for n in CascadiaCode JetBrainsMono; do
+    curl -fsSL -o "$T/$n.tar.xz" "https://github.com/ryanoasis/nerd-fonts/releases/latest/download/$n.tar.xz"
+    mkdir -p "$F/$n"; tar -xJf "$T/$n.tar.xz" -C "$F/$n" --wildcards '*.ttf'
+  done
+  rm -rf "$T"; fc-cache -f >/dev/null
+}
+
+# ---------------------------------------------------------------------------
+step_caelestia() {
+  log "Caelestia shell (libcava, m3shapes, shell, cli) from source"
+  local SRC="$HOME/.local/src"; mkdir -p "$SRC"
+  [[ -d "$SRC/caelestia-shell" ]] || git clone https://github.com/caelestia-dots/shell.git "$SRC/caelestia-shell"
+  [[ -d "$SRC/caelestia-cli"   ]] || git clone https://github.com/caelestia-dots/cli.git   "$SRC/caelestia-cli"
+  [[ -d "$SRC/caelestia-dots"  ]] || git clone --depth 1 https://github.com/caelestia-dots/caelestia.git "$SRC/caelestia-dots"
+  [[ -d "$SRC/m3shapes"        ]] || git clone https://github.com/soramanew/m3shapes.git  "$SRC/m3shapes"
+  bash "$REPO/scripts/install-caelestia.sh"
+}
+
+# ---------------------------------------------------------------------------
+step_system() {
+  log "System config files -> /"
+  ( cd "$REPO/system" && find . -type f ) | while read -r f; do
+    dst="/${f#./}"
+    mode=644; [[ -x "$REPO/system/$f" ]] && mode=755
+    sudo install -Dm"$mode" "$REPO/system/$f" "$dst"
+  done
+  sudo sed -i "s/@USER@/$USER/" /etc/plasmalogin.conf.d/10-autologin.conf
+  sudo restorecon -R /etc /usr/local/bin /usr/lib/systemd/system-sleep >/dev/null 2>&1 || true
+
+  log "Apply: sysctl, zram, udev, tmpfiles, logind"
+  sudo systemctl daemon-reload
+  sudo sysctl -q --system
+  sudo udevadm control --reload-rules
+  sudo systemd-tmpfiles --create /etc/tmpfiles.d/mglru-min-ttl.conf
+  sudo systemctl kill -s HUP systemd-logind || true
+
+  log "Services: enable performance/power, disable unneeded"
+  sudo systemctl enable --now tuned tuned-ppd thermald fstrim.timer
+  sudo systemctl enable power-profile-auto.service
+  sudo systemctl disable NetworkManager-wait-online.service 2>/dev/null || true
+  for s in abrtd abrt-journal-core abrt-oops abrt-xorg ModemManager stratisd rsyslog gssproxy; do
+    sudo systemctl disable --now "$s.service" 2>/dev/null || true
+  done
+  # on-demand via socket activation
+  for s in cups pcscd avahi-daemon; do
+    sudo systemctl disable --now "$s.service" 2>/dev/null || true
+    sudo systemctl enable "$s.socket" 2>/dev/null || true
+  done
+  sudo systemctl disable --now docker.service containerd.service 2>/dev/null || true
+  sudo systemctl enable --now docker.socket
+  sudo usermod -aG docker "$USER"
+}
+
+# ---------------------------------------------------------------------------
+step_home() {
+  log "Home config files -> ~ (existing files backed up)"
+  local BK="$HOME/.dotfiles-backup-$(date +%Y%m%d-%H%M%S)"
+  ( cd "$REPO/home" && find . -type f ! -name '.bashrc.flutter-android' ) | while read -r f; do
+    src="$REPO/home/$f"; dst="$HOME/${f#./}"
+    if [[ -e "$dst" ]] && ! cmp -s "$src" "$dst"; then
+      mkdir -p "$BK/$(dirname "${f#./}")"; cp -a "$dst" "$BK/${f#./}"
+    fi
+    install -Dm"$([[ -x "$src" ]] && echo 755 || echo 644)" "$src" "$dst"
+  done
+  [[ -d "$BK" ]] && warn "Backed up replaced files to $BK"
+
+  grep -q 'Flutter / Android' "$HOME/.bashrc" 2>/dev/null || cat "$REPO/home/.bashrc.flutter-android" >> "$HOME/.bashrc"
+
+  log "Default shell: fish"
+  [[ "$(getent passwd "$USER" | cut -d: -f7)" == /usr/bin/fish ]] || sudo usermod -s /usr/bin/fish "$USER"
+
+  systemctl --user mask kunifiedpush-distributor.service 2>/dev/null || true
+  command -v hyprctl >/dev/null && hyprctl reload >/dev/null 2>&1 || true
+}
+
+# ---------------------------------------------------------------------------
+step_dev() {
+  log "Flutter (stable)"
+  mkdir -p "$HOME/development"
+  [[ -d "$HOME/development/flutter" ]] || git clone --depth 1 -b stable https://github.com/flutter/flutter.git "$HOME/development/flutter"
+
+  log "Android SDK (cmdline-tools, platform-tools, latest platform/build-tools, emulator)"
+  export ANDROID_HOME="$HOME/Android/Sdk" JAVA_HOME=/usr/lib/jvm/java-25-openjdk
+  if [[ ! -x "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" ]]; then
+    local build T
+    build="$(curl -fsSL https://dl.google.com/android/repository/repository2-3.xml | grep -oE 'commandlinetools-linux-[0-9]+_latest\.zip' | grep -oE '[0-9]+' | sort -n | tail -1)"
+    T="$(mktemp -d)"
+    curl -fsSL -o "$T/clt.zip" "https://dl.google.com/android/repository/commandlinetools-linux-${build}_latest.zip"
+    unzip -q "$T/clt.zip" -d "$T" && mkdir -p "$ANDROID_HOME/cmdline-tools"
+    rm -rf "$ANDROID_HOME/cmdline-tools/latest" && mv "$T/cmdline-tools" "$ANDROID_HOME/cmdline-tools/latest"; rm -rf "$T"
+  fi
+  local SM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" L PLAT BT
+  yes | "$SM" --licenses >/dev/null 2>&1 || true
+  L="$("$SM" --list 2>/dev/null)"
+  PLAT="$(grep -oE '^ *platforms[/;]android-[0-9]+ ' <<<"$L" | grep -oE '[0-9]+' | sort -n | tail -1)"
+  BT="$(grep -oE '^ *build-tools[/;][0-9.]+ ' <<<"$L" | sed -E 's/.*[\/;]//' | tr -d ' ' | sort -V | tail -1)"
+  "$SM" --install platform-tools "platforms;android-$PLAT" "build-tools;$BT" emulator \
+    "system-images;android-$PLAT;google_apis;x86_64" >/dev/null
+  echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd -n "Pixel_API$PLAT" \
+    -k "system-images;android-$PLAT;google_apis;x86_64" -d pixel_7 2>/dev/null || true
+
+  local FL="$HOME/development/flutter/bin/flutter"
+  "$FL" --disable-analytics >/dev/null 2>&1 || true
+  "$FL" config --android-sdk "$ANDROID_HOME" --jdk-dir "$JAVA_HOME" >/dev/null
+  yes | "$FL" doctor --android-licenses >/dev/null 2>&1 || true
+
+  log "VS Code extensions"
+  code --install-extension Dart-Code.flutter --install-extension Dart-Code.dart-code >/dev/null || true
+}
+
+# ---------------------------------------------------------------------------
+step_wallpapers() {
+  log "Wallpapers (KDE Plasma collection) -> ~/Pictures/Wallpapers"
+  local W="$HOME/Pictures/Wallpapers"; mkdir -p "$W"
+  for d in /usr/share/wallpapers/*/contents/images; do
+    n="$(basename "$(dirname "$(dirname "$d")")")"
+    f="$(ls "$d"/2560x1600.* "$d"/1920x1080.* "$d"/3840x2160.* 2>/dev/null | head -1)" || true
+    [[ -n "$f" && "${f##*.}" != jxl ]] && cp -n "$f" "$W/$n.${f##*.}"
+  done
+  command -v caelestia >/dev/null && [[ -f "$W/DarkestHour.jpg" ]] && caelestia wallpaper -f "$W/DarkestHour.jpg" >/dev/null 2>&1 || true
+}
+
+# ---------------------------------------------------------------------------
+step_git() {
+  log "git identity"
+  if [[ -z "$(git config --global user.name || true)" ]]; then
+    read -rp "git user.name: " n;  git config --global user.name "$n"
+    read -rp "git user.email: " e; git config --global user.email "$e"
+  fi
+  git config --global init.defaultBranch main
+  git config --global pull.rebase false
+  git config --global core.editor "code --wait"
+}
+
+# ---------------------------------------------------------------------------
+steps=("$@"); [[ ${#steps[@]} -gt 0 ]] || steps=("${ALL_STEPS[@]}")
+for s in "${steps[@]}"; do
+  declare -F "step_$s" >/dev/null || { echo "Unknown step: $s (valid: ${ALL_STEPS[*]})"; exit 1; }
+  "step_$s"
+done
+
+log "Done. Reboot to load the NVIDIA driver, kernel args, autologin and lid settings."

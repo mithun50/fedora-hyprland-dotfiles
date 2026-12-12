@@ -1,0 +1,15 @@
+#!/bin/sh
+# Charger connected -> performance, on battery -> balanced.
+# Sets the profile through power-profiles D-Bus (tuned-ppd) so Caelestia's toggle stays in sync.
+online=0
+for ps in /sys/class/power_supply/*; do
+  [ "$(cat "$ps/type" 2>/dev/null)" = "Mains" ] && [ "$(cat "$ps/online" 2>/dev/null)" = "1" ] && online=1
+done
+[ "$online" = "1" ] && profile=performance || profile=balanced
+# tuned-ppd may still be starting at boot
+for i in 1 2 3 4 5 6 7 8 9 10; do
+  busctl set-property org.freedesktop.UPower.PowerProfiles /org/freedesktop/UPower/PowerProfiles \
+    org.freedesktop.UPower.PowerProfiles ActiveProfile s "$profile" 2>/dev/null && break
+  sleep 1
+done
+logger -t power-profile-auto "AC=$online -> $profile"

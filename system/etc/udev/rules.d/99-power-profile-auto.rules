@@ -1,0 +1,2 @@
+# Re-evaluate power profile whenever the charger is plugged/unplugged
+SUBSYSTEM=="power_supply", ATTR{type}=="Mains", ACTION=="change", RUN+="/usr/bin/systemctl start --no-block power-profile-auto.service"

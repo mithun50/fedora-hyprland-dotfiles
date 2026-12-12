@@ -1,0 +1,19 @@
+#!/bin/sh
+# After resume, re-initialise every running Hyprland session's displays.
+# Toggling DPMS off->on forces a fresh eDP link training, fixing a black
+# screen when the panel link fails to come back after s2idle.
+[ "$1" = "post" ] || exit 0
+(
+  sleep 1
+  for dir in /run/user/*/hypr/*/; do
+    [ -S "$dir/.socket.sock" ] || continue
+    uid=$(stat -c %u "$dir"); user=$(id -nu "$uid") || continue
+    hc() {
+      timeout 5 runuser -u "$user" -- env XDG_RUNTIME_DIR="/run/user/$uid" \
+        HYPRLAND_INSTANCE_SIGNATURE="$(basename "$dir")" \
+        hyprctl dispatch "hl.dsp.dpms({ action = \"$1\" })" >/dev/null 2>&1
+    }
+    hc disable; sleep 0.5; hc enable
+  done
+) &
+exit 0

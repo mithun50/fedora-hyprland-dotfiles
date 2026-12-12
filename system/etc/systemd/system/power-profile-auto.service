@@ -1,0 +1,11 @@
+[Unit]
+Description=Switch power profile based on charger state
+After=tuned-ppd.service
+Wants=tuned-ppd.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/power-profile-auto
+
+[Install]
+WantedBy=multi-user.target

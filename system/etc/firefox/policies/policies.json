@@ -1,0 +1,16 @@
+{
+  "policies": {
+    "SearchEngines": {
+      "Default": "Google",
+      "PreventInstalls": false
+    },
+    "Preferences": {
+      "browser.tabs.unloadOnLowMemory": { "Value": true, "Status": "default" },
+      "browser.sessionstore.restore_on_demand": { "Value": true, "Status": "default" },
+      "browser.sessionstore.interval": { "Value": 60000, "Status": "default" },
+      "browser.cache.memory.capacity": { "Value": 262144, "Status": "default" },
+      "dom.ipc.processPrelaunch.enabled": { "Value": false, "Status": "default" },
+      "media.hardware-video-decoding.enabled": { "Value": true, "Status": "default" }
+    }
+  }
+}
