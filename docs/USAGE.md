@@ -75,8 +75,16 @@ flutter create app && cd app && flutter run
 flutter emulators --launch Pixel_API36
 adb devices
 kiro-cli                                    # AWS Kiro AI assistant (log in on first run)
+ngrok http 3000                             # public URL for a local server (run `ngrok config add-authtoken` once)
 docker run --rm hello-world                 # Docker starts on demand
 ```
+
+### Claude Code voice: hold the left mouse button
+With voice on in Claude Code (`/voice`), **holding the left mouse button** in a kitty window running `claude` works like holding `Space`: talk while it's held, let go to stop.
+- A quick click (under 250 ms) is a normal click, so focusing the window doesn't type a space
+- Only kitty windows whose foreground program is `claude` are affected; everywhere else the left button is untouched
+- Dragging to select text for longer than 250 ms in Claude Code also starts recording. Hold `Shift` while dragging to select without recording
+- Configured at the end of `~/.config/caelestia/hypr-user.lua` (change `timeout = 250` to adjust the delay)
 
 ## Apps
 - **Discord / WhatsApp (ZapZap):** `SUPER+Q` really quits them; they never start at login

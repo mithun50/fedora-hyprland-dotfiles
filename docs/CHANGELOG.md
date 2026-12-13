@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-13
+### Added
+- Claude Code push-to-talk on the left mouse button (hold > 250 ms in a kitty window running `claude` = hold Space)
+- Discord autostart blocker file in `home/.config/autostart/`
+
 ## 2026-12-12
 ### Added
 - **ngrok** in the `dev` step

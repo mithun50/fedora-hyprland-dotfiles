@@ -30,7 +30,7 @@ Steps (run in this order by default): `repos packages nvidia fonts caelestia sys
 
 Personal overrides live in `~/.config/caelestia/` and survive updates to the Caelestia dots:
 - `hypr-vars.lua`: apps (kitty, Firefox, VS Code, Dolphin), cursor, sleep key
-- `hypr-user.lua`: NVIDIA env, 125% scale, lid switch, lock at startup
+- `hypr-user.lua`: NVIDIA env, 125% scale, lid switch, lock at startup, Claude Code mouse push-to-talk
 - `shell.json`: idle timeouts, lock wallpaper
 - `user-config.fish`: shell aliases, fzf
 
@@ -96,6 +96,7 @@ Personal overrides live in `~/.config/caelestia/` and survive updates to the Cae
 | `Print` | Screenshot | `SUPER+SHIFT+S` | Region screenshot |
 | `CTRL+ALT+R` | Record screen | `SUPER+SHIFT+C` | Colour picker |
 | `SUPER+S` | Scratchpad | `CTRL+SUPER+ALT+R` | Restart shell |
+| Hold left mouse (in Claude Code) | Push-to-talk, same as holding Space | | |
 
 Full list: `~/.config/hypr/hyprland/keybinds.lua` and `~/.config/hypr/variables.lua`.
 
