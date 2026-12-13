@@ -2,14 +2,15 @@
 # hotspot - use the laptop as a router.
 #   hotspot on [name] [password]   Wi-Fi hotspot, while staying connected to Wi-Fi/Ethernet
 #   hotspot off | toggle | show | clients
-#   hotspot eth on|off             share internet to a device plugged into the Ethernet port
+#   hotspot eth on|off [device]    share internet to a device plugged into an Ethernet/USB port
+#   hotspot sources                where the internet comes from (Wi-Fi, LAN, USB/Bluetooth tethering)
+#   GUI: router-panel
 set -uo pipefail
 CONF=/etc/hotspot/hotspot.conf
 LEASES=/run/hotspot/leases
 ETH="${HOTSPOT_ETH:-eno1}"
-ETHCON="Share to Ethernet"
 
-say() { if [[ -t 1 ]]; then echo "$*"; else notify-send -a Hotspot "Hotspot" "$*" 2>/dev/null || echo "$*"; fi; }
+say() { if [[ -t 1 || -n ${HOTSPOT_PLAIN:-} ]]; then echo "$*"; else notify-send -a Hotspot "Hotspot" "$*" 2>/dev/null || echo "$*"; fi; }
 die() { say "Error: $*"; exit 1; }
 get() { sed -n "s/^$1=//p" "$CONF" 2>/dev/null | tail -n 1; }
 set_kv() {  # set_kv KEY VALUE  (file is root:wheel 0660)
@@ -33,7 +34,7 @@ off() { systemctl stop hotspot.service; say "Hotspot off"; }
 
 show() {
   local ssid pass; ssid="$(get SSID)"; pass="$(get PASS)"
-  if [[ -t 1 ]]; then
+  if [[ -t 1 || -n ${HOTSPOT_PLAIN:-} ]]; then
     echo "Hotspot: $(is_on && echo ON || echo off)"
     echo "  Name:     $ssid"
     echo "  Password: $pass"
@@ -53,15 +54,28 @@ clients() {
 }
 
 eth() {
+  local dev="${2:-$ETH}" con
+  con="Share to $dev"
   case "${1:-}" in
     on)
-      nmcli -t -f NAME con show | grep -qxF "$ETHCON" || nmcli con add type ethernet ifname "$ETH" \
-        con-name "$ETHCON" autoconnect no ipv4.method shared ipv6.method ignore >/dev/null
-      if nmcli con up "$ETHCON" >/dev/null 2>&1; then say "Sharing internet on Ethernet ($ETH)"
-      else die "plug a cable into $ETH first"; fi ;;
-    off) nmcli con down "$ETHCON" >/dev/null 2>&1; say "Ethernet sharing off" ;;
-    *) die "usage: hotspot eth on|off" ;;
+      [[ "$(ip route show default | awk '{print $5; exit}')" == "$dev" ]] \
+        && die "$dev is your internet source; share on a different port"
+      nmcli -t -f NAME con show | grep -qxF "$con" || nmcli con add type ethernet ifname "$dev" \
+        con-name "$con" autoconnect no ipv4.method shared ipv6.method ignore >/dev/null
+      if nmcli con up "$con" >/dev/null 2>&1; then say "Sharing internet on $dev"
+      else die "nothing connected on $dev (plug in a cable/device first)"; fi ;;
+    off) nmcli con down "$con" >/dev/null 2>&1; say "Sharing on $dev off" ;;
+    *) die "usage: hotspot eth on|off [device]" ;;
   esac
+}
+
+sources() {
+  local def; def="$(ip route show default | awk '{print $5; exit}')"
+  nmcli -t -f DEVICE,TYPE,STATE,CONNECTION dev | while IFS=: read -r d t st c; do
+    case "$t" in wifi|ethernet|bt|gsm) ;; *) continue ;; esac
+    [[ $d == ap0 ]] && continue
+    printf '  %-16s %-9s %-22s %s%s\n' "$d" "$t" "$st" "$c" "$([[ $d == "$def" ]] && echo '   <- in use')"
+  done
 }
 
 case "${1:-show}" in
@@ -71,6 +85,7 @@ case "${1:-show}" in
   show|status) show ;;
   clients) clients ;;
   eth) shift; eth "$@" ;;
-  -h|--help|help) sed -n '2,5p' "$0" | sed 's/^# \{0,1\}//' ;;
+  sources) sources ;;
+  -h|--help|help) sed -n '2,8p' "$0" | sed 's/^# \{0,1\}//' ;;
   *) die "unknown command '$1' (try: hotspot help)" ;;
 esac

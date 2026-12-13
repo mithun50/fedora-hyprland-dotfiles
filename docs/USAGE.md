@@ -26,13 +26,28 @@ Day-to-day reference for this setup.
 
 ## Router mode / hotspot
 
+**Easiest:** press `SUPER+SHIFT+H` (or launcher → **Router**, or type `>router`).
+
+| In the Router app | |
+|---|---|
+| Internet source | Shows Wi-Fi / LAN / USB tethering / Bluetooth tethering; "In use" = what gets shared. Connect a phone over Bluetooth tethering with **Connect** |
+| Share over Wi-Fi hotspot | Switch it on; edit name/password and press ✓ to apply; open **QR code** and scan it with a phone |
+| Share over cable | Switch on a port to give internet to a device plugged into it |
+| Connected devices | Who's on the hotspot / cable right now |
+| Bluetooth audio | Play on all connected Bluetooth speakers at once |
+
+Which source is used: the laptop prefers cable/USB over Wi-Fi automatically. To change it, disconnect the one you don't want (or plug in the one you do).
+
+From the terminal:
+
 ```bash
 hotspot on                          # start (keeps your own Wi-Fi connected); prints name, password, QR
 hotspot on "MyNet" "secret123"      # change name/password (8+ chars) and start
 hotspot                             # show name, password, QR code
 hotspot clients                     # connected devices with IP and name
 hotspot off
-hotspot eth on | off                # share internet to a device on the Ethernet port
+hotspot eth on | off [device]       # share internet to a device on the Ethernet port (default eno1)
+hotspot sources                     # where the internet comes from right now
 ```
 Or use **Hotspot (toggle)** in the launcher.
 - The hotspot uses the **same channel** as your Wi-Fi connection (the card has one radio). On a 5 GHz radar (DFS) channel or 6 GHz it may refuse to start. Connect to a 2.4 GHz network and retry

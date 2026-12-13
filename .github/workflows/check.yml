@@ -25,6 +25,7 @@ jobs:
           sh -n home/.local/bin/nvidia-run
           sh -n system/usr/local/libexec/hotspot-ap
           bash -n home/.local/bin/hotspot
+          python3 -m py_compile home/.local/bin/router-panel
 
       - name: shellcheck
         run: |

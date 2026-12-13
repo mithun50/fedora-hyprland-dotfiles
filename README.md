@@ -31,7 +31,7 @@ Steps (run in this order by default): `repos packages nvidia fonts caelestia sys
 Personal overrides live in `~/.config/caelestia/` and survive updates to the Caelestia dots:
 - `hypr-vars.lua`: apps (kitty, Firefox, VS Code, Dolphin), cursor, sleep key
 - `hypr-user.lua`: NVIDIA env, 125% scale, lid switch, lock at startup, Claude Code mouse push-to-talk
-- `shell.json`: idle timeouts, lock wallpaper
+- `shell.json`: idle timeouts, lock wallpaper, launcher actions (Router/Hotspot added, Sleep removed because suspend is broken on this laptop)
 - `user-config.fish`: shell aliases, fzf
 
 ### NVIDIA (hybrid)
@@ -53,9 +53,18 @@ Personal overrides live in `~/.config/caelestia/` and survive updates to the Cae
 - Hyprland `direct_scanout` for fullscreen games; `NetworkManager-wait-online` disabled for faster boot
 
 ### Router mode (share internet)
+**Router app** (`SUPER+SHIFT+H`, or **Router** in the launcher, or `>router`): one window to manage it all.
+- **Internet source**: every connection that can supply internet (Wi-Fi, Ethernet/LAN, USB tethering from a phone, Bluetooth tethering, mobile broadband), with the one in use marked. Whatever you share goes out through that one
+- **Wi-Fi hotspot**: on/off switch, edit name and password, QR code to join
+- **Share over cable**: a switch per free Ethernet / USB-Ethernet port
+- **Connected devices**: live list (name, IP, MAC, how they're connected)
+- **Bluetooth audio**: one switch to play on every connected Bluetooth speaker at once
+
+So any of these works: phone USB tethering → hotspot, Wi-Fi → Ethernet port, LAN cable → hotspot, Bluetooth tethering → hotspot + cable…
+
 - **Wi-Fi hotspot while staying on Wi-Fi**: `hotspot on`. A virtual interface `ap0` runs on the same Wi-Fi card (hostapd + dnsmasq + NAT), so the laptop keeps its own connection. It shows the name, password and a QR code to scan
-- **Share to Ethernet**: `hotspot eth on`. A device plugged into the Ethernet port gets internet from the laptop
-- `hotspot clients` lists connected devices. The launcher has a **Hotspot (toggle)** entry, and no password is needed (polkit rule for `hotspot.service`)
+- **Share to Ethernet**: `hotspot eth on [device]`. A device plugged into the Ethernet (or a USB-Ethernet) port gets internet from the laptop
+- `hotspot sources` shows the internet source, `hotspot clients` lists connected devices. Launcher actions: `>router`, `>hotspot`, `>share to ethernet`, `>stop sharing`. No password is needed (polkit rule for `hotspot.service`)
 - The hotspot password lives only in `/etc/hotspot/hotspot.conf` (root:wheel 0660, generated at install, never in the repo)
 - Docker set to `ip-forward-no-drop` so it doesn't block forwarded hotspot traffic
 
@@ -108,6 +117,7 @@ Personal overrides live in `~/.config/caelestia/` and survive updates to the Cae
 | `Print` | Screenshot | `SUPER+SHIFT+S` | Region screenshot |
 | `CTRL+ALT+R` | Record screen | `SUPER+SHIFT+C` | Colour picker |
 | `SUPER+S` | Scratchpad | `CTRL+SUPER+ALT+R` | Restart shell |
+| `SUPER+SHIFT+H` | Router (internet sharing) | | |
 | Hold left mouse (in Claude Code) | Push-to-talk, same as holding Space | | |
 
 Full list: `~/.config/hypr/hyprland/keybinds.lua` and `~/.config/hypr/variables.lua`.

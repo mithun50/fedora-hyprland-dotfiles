@@ -80,3 +80,8 @@ hl.bind("mouse:272", function()
     if ptt.timer then ptt.timer:set_enabled(false); ptt.timer = nil end
     if ptt.held then ptt_key("up"); ptt.held = false end
 end, { release = true, non_consuming = true })
+
+-- Router app (internet sharing panel): floating, centred, phone-like size
+hl.window_rule({ match = { class = "io.github.mithun50.Router" }, float = true, size = "580 800", center = true })
+hl.window_rule({ match = { class = "io.github.mithun50.Router" }, opacity = "1 override" })
+hl.bind("SUPER + SHIFT + H", hl.dsp.exec_cmd("router-panel"))

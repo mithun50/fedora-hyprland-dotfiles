@@ -60,7 +60,7 @@ PKGS_CAELESTIA_BUILD=(
   python3-build python3-installer python3-hatchling python3-hatch-vcs python3-pillow python3-pip
 )
 PKGS_SYSTEM=(
-  hostapd dnsmasq qrencode iw
+  hostapd dnsmasq qrencode iw python3-gobject gtk4 libadwaita
   tuned tuned-ppd thermald
   ffmpeg libva-nvidia-driver intel-media-driver libva-utils vulkan-tools mesa-demos
 )

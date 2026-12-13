@@ -1,0 +1,443 @@
+#!/usr/bin/env python3
+"""Router: share this laptop's internet (from Wi-Fi, LAN, USB or Bluetooth tethering)
+to other devices over a Wi-Fi hotspot or an Ethernet/USB port. GTK4 + libadwaita.
+
+Uses the `hotspot` CLI and nmcli underneath; no root needed (polkit allows hotspot.service).
+"""
+import json
+import os
+import re
+import subprocess
+import sys
+import threading
+
+import gi
+
+gi.require_version("Gtk", "4.0")
+gi.require_version("Adw", "1")
+from gi.repository import Adw, GLib, Gtk  # noqa: E402
+
+APP_ID = "io.github.mithun50.Router"
+CONF = "/etc/hotspot/hotspot.conf"
+LEASES = "/run/hotspot/leases"
+QR = os.path.join(os.environ.get("XDG_RUNTIME_DIR", "/tmp"), "router-qr.png")
+TETHER_DRIVERS = {"rndis_host", "cdc_ncm", "cdc_ether", "ipheth", "cdc_mbim"}
+ENV = dict(os.environ, HOTSPOT_PLAIN="1", LC_ALL="C")
+
+
+def run(*cmd, timeout=15):
+    try:
+        p = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, env=ENV)
+        return p.returncode, (p.stdout + p.stderr).strip()
+    except (OSError, subprocess.TimeoutExpired) as e:
+        return 1, str(e)
+
+
+def out(*cmd):
+    rc, text = run(*cmd)
+    return text if rc == 0 else ""
+
+
+def nm_split(line):
+    return [f.replace("\\:", ":") for f in re.split(r"(?<!\\):", line)]
+
+
+# ---------------------------------------------------------------- state ----
+
+def default_dev():
+    try:
+        routes = json.loads(out("ip", "-j", "route", "show", "default") or "[]")
+        routes.sort(key=lambda r: r.get("metric", 0))
+        return routes[0]["dev"] if routes else ""
+    except (ValueError, KeyError):
+        return ""
+
+
+def ipv4(dev):
+    try:
+        for a in json.loads(out("ip", "-j", "-4", "addr", "show", "dev", dev) or "[]"):
+            for i in a.get("addr_info", []):
+                return i.get("local", "")
+    except ValueError:
+        pass
+    return ""
+
+
+def driver(dev):
+    try:
+        return os.path.basename(os.path.realpath(f"/sys/class/net/{dev}/device/driver"))
+    except OSError:
+        return ""
+
+
+def kind(dev, typ):
+    """Human label + icon for a network device."""
+    if typ == "wifi":
+        return "Wi-Fi", "network-wireless-symbolic"
+    if typ == "bt":
+        return "Bluetooth tethering", "preferences-system-bluetooth-symbolic"
+    if typ == "gsm":
+        return "Mobile broadband", "network-mobile-100-symbolic"
+    if driver(dev) in TETHER_DRIVERS:
+        return "USB tethering (phone)", "phone-symbolic"
+    if os.path.exists(f"/sys/class/net/{dev}/device") and "usb" in os.path.realpath(f"/sys/class/net/{dev}/device"):
+        return "USB Ethernet adapter", "network-wired-symbolic"
+    return "Ethernet (LAN)", "network-wired-activated-symbolic"
+
+
+def devices():
+    res = []
+    for line in out("nmcli", "-t", "-f", "DEVICE,TYPE,STATE,CONNECTION", "dev").splitlines():
+        f = nm_split(line)
+        if len(f) < 4 or f[1] not in ("wifi", "ethernet", "bt", "gsm") or f[0] == "ap0":
+            continue
+        res.append({"dev": f[0], "type": f[1], "state": f[2], "con": f[3]})
+    return res
+
+
+def conf():
+    d = {}
+    try:
+        with open(CONF) as fh:
+            for line in fh:
+                if "=" in line:
+                    k, v = line.rstrip("\n").split("=", 1)
+                    d[k] = v
+    except OSError:
+        pass
+    return d
+
+
+def hotspot_on():
+    return run("systemctl", "is-active", "-q", "hotspot.service")[0] == 0
+
+
+def hotspot_channel():
+    m = re.search(r"channel (\d+) \((\d+) MHz", out("iw", "dev", "ap0", "info"))
+    return f"channel {m.group(1)} · {'2.4' if int(m.group(2)) < 3000 else '5'} GHz" if m else ""
+
+
+def neighbours(dev):
+    """(ip, mac) pairs the laptop has seen on dev."""
+    res = []
+    for line in out("ip", "-4", "neigh", "show", "dev", dev).splitlines():
+        p = line.split()
+        if "lladdr" in p and p[-1] not in ("FAILED", "INCOMPLETE"):
+            res.append((p[0], p[p.index("lladdr") + 1].lower()))
+    return res
+
+
+def clients(shares):
+    res = []
+    if hotspot_on():
+        leases = {}
+        try:
+            with open(LEASES) as fh:
+                for line in fh:
+                    p = line.split()
+                    if len(p) >= 4:
+                        leases[p[1].lower()] = (p[2], "" if p[3] == "*" else p[3])
+        except OSError:
+            pass
+        for line in out("iw", "dev", "ap0", "station", "dump").splitlines():
+            if line.startswith("Station"):
+                mac = line.split()[1].lower()
+                ip, name = leases.get(mac, ("", ""))
+                res.append({"via": "Wi-Fi hotspot", "mac": mac, "ip": ip, "name": name})
+    for dev in shares:
+        for ip, mac in neighbours(dev):
+            res.append({"via": dev, "mac": mac, "ip": ip, "name": ""})
+    return res
+
+
+def shared_devs():
+    """Devices currently sharing via an NM 'Share to <dev>' profile."""
+    res = []
+    for line in out("nmcli", "-t", "-f", "NAME,DEVICE", "con", "show", "--active").splitlines():
+        f = nm_split(line)
+        if len(f) >= 2 and f[0].startswith("Share to "):
+            res.append(f[1])
+    return res
+
+
+def bt_combined():
+    return out("pactl", "get-default-sink") == "bt_combined"
+
+
+def bt_connected():
+    return [l.split(" ", 2)[2] for l in out("bluetoothctl", "devices", "Connected").splitlines() if l.count(" ") >= 2]
+
+
+# ------------------------------------------------------------------- UI ----
+
+class Router(Adw.ApplicationWindow):
+    def __init__(self, app):
+        super().__init__(application=app, title="Router", default_width=560, default_height=760)
+        self._sig = {}
+        self._busy = False
+        self._guard = False
+        self.prev_sink = ""
+
+        self.toast = Adw.ToastOverlay()
+        tv = Adw.ToolbarView()
+        hb = Adw.HeaderBar()
+        refresh = Gtk.Button(icon_name="view-refresh-symbolic", tooltip_text="Refresh")
+        refresh.connect("clicked", lambda *_: self.refresh(force=True))
+        hb.pack_start(refresh)
+        self.spinner = Adw.Spinner(visible=False)
+        hb.pack_end(self.spinner)
+        tv.add_top_bar(hb)
+        page = Adw.PreferencesPage()
+        tv.set_content(page)
+        self.toast.set_child(tv)
+        self.set_content(self.toast)
+
+        # Internet source
+        self.g_src = Adw.PreferencesGroup(
+            title="Internet source",
+            description="Where the laptop gets internet. Anything you share uses the one marked “In use”.")
+        page.add(self.g_src)
+        self.src_rows = []
+
+        # Wi-Fi hotspot
+        g = Adw.PreferencesGroup(title="Share over Wi-Fi hotspot",
+                                 description="Works while the laptop stays connected to Wi-Fi.")
+        page.add(g)
+        self.sw_hot = Adw.SwitchRow(title="Hotspot", subtitle="Off")
+        self.sw_hot.connect("notify::active", self.on_hotspot)
+        g.add(self.sw_hot)
+        c = conf()
+        self.e_name = Adw.EntryRow(title="Network name", text=c.get("SSID", ""))
+        self.e_pass = Adw.PasswordEntryRow(title="Password (8+ characters)", text=c.get("PASS", ""))
+        for e in (self.e_name, self.e_pass):
+            e.set_show_apply_button(True)
+            e.connect("apply", self.on_apply)
+            g.add(e)
+        self.qr_row = Adw.ExpanderRow(title="QR code", subtitle="Scan with a phone camera to join")
+        self.qr_pic = Gtk.Picture(can_shrink=True, height_request=240, margin_top=12, margin_bottom=12)
+        self.qr_row.add_row(self.qr_pic)
+        g.add(self.qr_row)
+
+        # Ethernet / USB sharing
+        self.g_eth = Adw.PreferencesGroup(
+            title="Share over cable",
+            description="Give internet to a device plugged into an Ethernet or USB-Ethernet port.")
+        page.add(self.g_eth)
+        self.eth_rows = []
+
+        # Clients
+        self.g_cli = Adw.PreferencesGroup(title="Connected devices")
+        page.add(self.g_cli)
+        self.cli_rows = []
+
+        # Bluetooth
+        g = Adw.PreferencesGroup(title="Bluetooth audio",
+                                 description="Connect several devices from the Bluetooth panel.")
+        page.add(g)
+        self.sw_bt = Adw.SwitchRow(title="Play on all Bluetooth speakers",
+                                   subtitle="Sends sound to every connected headset/speaker at once")
+        self.sw_bt.connect("notify::active", self.on_bt)
+        g.add(self.sw_bt)
+
+        self.refresh(force=True)
+        GLib.timeout_add_seconds(3, self.refresh)
+
+    # -- helpers --
+    def notify(self, msg):
+        self.toast.add_toast(Adw.Toast(title=GLib.markup_escape_text(msg), timeout=4))
+
+    def busy(self, on):
+        self._busy = on
+        self.spinner.set_visible(on)
+
+    def background(self, fn, done=None):
+        self.busy(True)
+
+        def work():
+            r = fn()
+            GLib.idle_add(finish, r)
+
+        def finish(r):
+            self.busy(False)
+            if done:
+                done(r)
+            self.refresh(force=True)
+
+        threading.Thread(target=work, daemon=True).start()
+
+    def replace_rows(self, group, store, rows):
+        for r in store:
+            group.remove(r)
+        store.clear()
+        for r in rows:
+            group.add(r)
+            store.append(r)
+
+    def set_switch(self, sw, val):
+        self._guard = True
+        sw.set_active(val)
+        self._guard = False
+
+    # -- refresh --
+    def refresh(self, force=False):
+        if self._busy and not force:
+            return True
+        devs = devices()
+        use = default_dev()
+        shares = shared_devs()
+        hot = hotspot_on()
+
+        sig = repr((devs, use, [ipv4(d["dev"]) for d in devs]))
+        if force or sig != self._sig.get("src"):
+            self._sig["src"] = sig
+            rows = []
+            for d in devs:
+                label, icon = kind(d["dev"], d["type"])
+                connected = d["state"].startswith("connected")
+                sub = f"{d['dev']} · {d['con'] if connected else d['state']}"
+                ip = ipv4(d["dev"])
+                if ip and connected:
+                    sub += f" · {ip}"
+                row = Adw.ActionRow(title=label, subtitle=GLib.markup_escape_text(sub))
+                row.add_prefix(Gtk.Image(icon_name=icon))
+                if d["dev"] == use:
+                    lab = Gtk.Label(label="In use", valign=Gtk.Align.CENTER)
+                    lab.add_css_class("success")
+                    lab.add_css_class("heading")
+                    row.add_suffix(lab)
+                elif d["dev"] in shares:
+                    row.add_suffix(Gtk.Label(label="Sharing", valign=Gtk.Align.CENTER, css_classes=["accent"]))
+                elif d["type"] == "bt" and not connected:
+                    b = Gtk.Button(label="Connect", valign=Gtk.Align.CENTER)
+                    b.connect("clicked", self.on_bt_tether, d["dev"])
+                    row.add_suffix(b)
+                rows.append(row)
+            if not rows:
+                rows.append(Adw.ActionRow(title="No network devices"))
+            self.replace_rows(self.g_src, self.src_rows, rows)
+
+        # hotspot
+        self.set_switch(self.sw_hot, hot)
+        c = conf()
+        self.sw_hot.set_subtitle(
+            f"On · {GLib.markup_escape_text(c.get('SSID', ''))} · {hotspot_channel()}" if hot else "Off")
+        qrsig = (c.get("SSID"), c.get("PASS"))
+        if qrsig != self._sig.get("qr") and c.get("SSID"):
+            self._sig["qr"] = qrsig
+            esc = lambda s: re.sub(r'([\\;,:"])', r"\\\1", s)  # noqa: E731
+            if run("qrencode", "-s", "8", "-m", "2", "-o", QR,
+                   f"WIFI:T:WPA;S:{esc(c['SSID'])};P:{esc(c.get('PASS', ''))};;")[0] == 0:
+                self.qr_pic.set_filename(QR)
+
+        # cable sharing
+        eth = [d for d in devs if d["type"] == "ethernet" and d["dev"] != use]
+        sig = repr((eth, shares))
+        if force or sig != self._sig.get("eth"):
+            self._sig["eth"] = sig
+            rows = []
+            for d in eth:
+                label, icon = kind(d["dev"], d["type"])
+                plugged = d["state"] != "unavailable"
+                sw = Adw.SwitchRow(title=f"Share to {label}",
+                                   subtitle=f"{d['dev']} · " + ("cable connected" if plugged else "no cable"))
+                sw.add_prefix(Gtk.Image(icon_name=icon))
+                sw.set_active(d["dev"] in shares)
+                sw.set_sensitive(plugged or d["dev"] in shares)
+                sw.connect("notify::active", self.on_eth, d["dev"])
+                rows.append(sw)
+            if not rows:
+                rows.append(Adw.ActionRow(title="No free Ethernet port",
+                                          subtitle="Plug in a cable or USB-Ethernet adapter"))
+            self.replace_rows(self.g_eth, self.eth_rows, rows)
+
+        # clients
+        cl = clients(shares)
+        sig = repr(cl)
+        if force or sig != self._sig.get("cli"):
+            self._sig["cli"] = sig
+            rows = []
+            for x in cl:
+                title = x["name"] or x["ip"] or x["mac"]
+                sub = " · ".join(v for v in (x["ip"] if x["name"] else "", x["mac"], f"via {x['via']}") if v)
+                row = Adw.ActionRow(title=GLib.markup_escape_text(title), subtitle=sub)
+                row.add_prefix(Gtk.Image(icon_name="computer-symbolic"))
+                rows.append(row)
+            if not rows:
+                rows.append(Adw.ActionRow(title="Nothing connected yet",
+                                          subtitle="Turn on the hotspot or cable sharing above"))
+            self.replace_rows(self.g_cli, self.cli_rows, rows)
+            self.g_cli.set_title(f"Connected devices ({len(cl)})" if cl else "Connected devices")
+
+        # bluetooth
+        self.set_switch(self.sw_bt, bt_combined())
+        n = len(bt_connected())
+        self.sw_bt.set_subtitle(f"{n} Bluetooth device{'s' if n != 1 else ''} connected · sound goes to all audio ones")
+        return True
+
+    # -- actions --
+    def on_hotspot(self, sw, _):
+        if self._guard:
+            return
+        want = sw.get_active()
+        self.background(lambda: run("hotspot", "on" if want else "off", timeout=40),
+                        lambda r: self.notify("Hotspot on" if want and r[0] == 0 else
+                                              "Hotspot off" if r[0] == 0 else r[1].splitlines()[-1]))
+
+    def on_apply(self, *_):
+        name, pw = self.e_name.get_text().strip(), self.e_pass.get_text()
+        if not name or len(pw) < 8:
+            self.notify("Name can't be empty and the password needs 8+ characters")
+            return
+        if hotspot_on():
+            self.background(lambda: run("hotspot", "on", name, pw, timeout=40),
+                            lambda r: self.notify("Saved, hotspot restarted" if r[0] == 0 else r[1].splitlines()[-1]))
+        else:
+            def save():
+                try:
+                    keep = [l for l in open(CONF).read().splitlines() if not l.startswith(("SSID=", "PASS="))]
+                    with open(CONF, "w") as fh:
+                        fh.write("\n".join(keep + [f"SSID={name}", f"PASS={pw}"]) + "\n")
+                    return 0, ""
+                except OSError as e:
+                    return 1, str(e)
+            self.background(save, lambda r: self.notify("Saved" if r[0] == 0 else r[1]))
+
+    def on_eth(self, sw, _, dev):
+        if self._guard:
+            return
+        want = sw.get_active()
+        self.background(lambda: run("hotspot", "eth", "on" if want else "off", dev, timeout=30),
+                        lambda r: self.notify(r[1].splitlines()[-1] if r[1] else "Done"))
+
+    def on_bt_tether(self, _b, dev):
+        self.background(lambda: run("nmcli", "dev", "connect", dev, timeout=30),
+                        lambda r: self.notify("Connected to phone over Bluetooth" if r[0] == 0 else
+                                              "Turn on Bluetooth tethering on the phone first"))
+
+    def on_bt(self, sw, _):
+        if self._guard:
+            return
+        if sw.get_active():
+            self.prev_sink = out("pactl", "get-default-sink")
+            r = run("pactl", "set-default-sink", "bt_combined")
+            self.notify("Playing on all Bluetooth speakers" if r[0] == 0 else "Combined output not found")
+        else:
+            sinks = [l.split("\t")[1] for l in out("pactl", "list", "short", "sinks").splitlines() if "\t" in l]
+            back = self.prev_sink if self.prev_sink in sinks and self.prev_sink != "bt_combined" else \
+                next((s for s in sinks if s.startswith("bluez_output")), next((s for s in sinks if s != "bt_combined"), ""))
+            if back:
+                run("pactl", "set-default-sink", back)
+            self.notify("Back to a single output")
+
+
+class App(Adw.Application):
+    def __init__(self):
+        super().__init__(application_id=APP_ID)
+
+    def do_activate(self):
+        win = self.props.active_window or Router(self)
+        win.present()
+
+
+if __name__ == "__main__":
+    sys.exit(App().run(sys.argv[:1]))

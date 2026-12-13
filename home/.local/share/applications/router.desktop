@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Router
+GenericName=Internet sharing
+Comment=Share internet from Wi-Fi, LAN or phone tethering over a hotspot or cable
+Exec=router-panel
+Icon=network-wireless-hotspot
+Terminal=false
+Categories=Network;Settings;
+Keywords=hotspot;tethering;share;internet;router;wifi;ethernet;bluetooth;
+StartupWMClass=io.github.mithun50.Router
