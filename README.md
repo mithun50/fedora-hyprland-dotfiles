@@ -68,7 +68,7 @@ So any of these works: phone USB tethering → hotspot, Wi-Fi → Ethernet port,
 - **Share to Ethernet**: `hotspot eth on [device]`. A device plugged into the Ethernet (or a USB-Ethernet) port gets internet from the laptop
 - `hotspot sources` shows the internet source, `hotspot clients` lists connected devices. Launcher actions: `>router`, `>hotspot`, `>share to ethernet`, `>stop sharing`. No password is needed (polkit rule for `hotspot.service`)
 - The hotspot password lives only in `/etc/hotspot/hotspot.conf` (root:wheel 0660, generated at install, never in the repo)
-- Docker set to `ip-forward-no-drop` so it doesn't block forwarded hotspot traffic
+- `sharing-firewall.service` lets hotspot and cable-sharing clients through Docker's `FORWARD DROP` policy (rules in Docker's `DOCKER-USER` chain, which Docker never flushes). Without it, devices connect but get **no internet**
 
 ### Bluetooth: several devices at once
 - Connect as many devices as you like (Caelestia's Bluetooth panel or `bluetoothctl`)
@@ -138,7 +138,7 @@ home/                            copied into ~   (hypr, caelestia, fish, autosta
 system/                          copied into /   (zram, sysctl, logind, autologin, firefox policy,
                                                   udev + service + script for auto power profile,
                                                   resume hook, MGLRU tmpfiles, VS Code repo,
-                                                  hotspot service + helper + polkit rule, Docker)
+                                                  hotspot service + helper + polkit rule, sharing firewall)
 docs/                            troubleshooting, usage guide, changelog
 .github/workflows/check.yml      CI: shellcheck + syntax checks + secret scan on every push
 ```

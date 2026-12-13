@@ -70,6 +70,7 @@ CFG
 
   sysctl -qw net.ipv4.ip_forward=1
   firewall-cmd -q --zone=nm-shared --add-interface="$AP"
+  /usr/local/libexec/sharing-firewall || true   # Docker's FORWARD DROP would block clients
   nft -f - <<NFT
 table ip hotspot {
   chain post { type nat hook postrouting priority srcnat; ip saddr $NET.0/24 oifname != "$AP" masquerade; }

@@ -160,6 +160,7 @@ step_system() {
   log "Services: enable performance/power, disable unneeded"
   sudo systemctl enable --now tuned tuned-ppd thermald fstrim.timer
   sudo systemctl enable power-profile-auto.service
+  sudo systemctl enable --now sharing-firewall.service
   sudo systemctl disable NetworkManager-wait-online.service 2>/dev/null || true
   for s in abrtd abrt-journal-core abrt-oops abrt-xorg ModemManager stratisd rsyslog gssproxy; do
     sudo systemctl disable --now "$s.service" 2>/dev/null || true

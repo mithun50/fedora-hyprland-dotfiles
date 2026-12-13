@@ -24,6 +24,7 @@ jobs:
           sh -n system/usr/lib/systemd/system-sleep/50-hyprland-wake-screen
           sh -n home/.local/bin/nvidia-run
           sh -n system/usr/local/libexec/hotspot-ap
+          sh -n system/usr/local/libexec/sharing-firewall
           bash -n home/.local/bin/hotspot
           python3 -m py_compile home/.local/bin/router-panel
 
@@ -33,7 +34,7 @@ jobs:
             system/usr/local/bin/power-profile-auto \
             system/usr/lib/systemd/system-sleep/50-hyprland-wake-screen \
             home/.local/bin/nvidia-run \
-            system/usr/local/libexec/hotspot-ap home/.local/bin/hotspot
+            system/usr/local/libexec/hotspot-ap system/usr/local/libexec/sharing-firewall home/.local/bin/hotspot
 
       - name: fish syntax
         run: |
@@ -46,7 +47,6 @@ jobs:
         run: |
           python3 -m json.tool home/.config/caelestia/shell.json > /dev/null
           python3 -m json.tool system/etc/firefox/policies/policies.json > /dev/null
-          python3 -m json.tool system/etc/docker/daemon.json > /dev/null
 
       - name: Secret scan
         run: |

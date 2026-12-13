@@ -154,7 +154,7 @@ Fedora path fixes in `execs.lua`: polkit agent → `hyprpolkitagent`; geoclue ag
 
 **Driver quirk:** deleting `ap0` made rtw89 log `timed out to flush queues` and stalled the Wi-Fi link until it reconnected. So `hotspot off` keeps `ap0` and only takes it down. If Wi-Fi ever gets stuck after using the hotspot: `nmcli dev up wlo1`.
 
-**Docker:** Docker sets the iptables FORWARD policy to DROP, which would cut hotspot clients off whenever Docker runs. `/etc/docker/daemon.json` sets `"ip-forward-no-drop": true`.
+**Devices connect but have no internet → Docker.** Docker sets the iptables `FORWARD` policy to **DROP**, and the hotspot's forwarded packets were silently dropped (the counter on `iptables -L FORWARD -v` keeps climbing). Docker's `"ip-forward-no-drop"` option did **not** stop this. Fix: `sharing-firewall.service` (boot, before Docker) and `hotspot-ap` both run `/usr/local/libexec/sharing-firewall`. It adds ACCEPT rules for `10.42.0.0/15` (NM cable sharing 10.42.x + hotspot 10.43.0.x) to `DOCKER-USER`, the chain Docker reserves for user rules and keeps across restarts. Check: `sudo iptables -L DOCKER-USER -v -n`. The counters should grow while a device browses.
 
 ## 13. Hotspot toggle/icon missing after a Caelestia update
 

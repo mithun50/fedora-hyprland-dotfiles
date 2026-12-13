@@ -1,0 +1,13 @@
+#!/bin/sh
+# Let shared-internet clients through Docker's firewall.
+# Docker sets the iptables FORWARD policy to DROP, which silently blocks every device on the
+# hotspot (10.43.0.0/24) and on NetworkManager cable sharing (10.42.x.0/24).
+# DOCKER-USER is the chain Docker reserves for user rules and never flushes, so we create
+# it (if Docker isn't running yet) and allow those subnets. Idempotent.
+set -e
+NET=10.42.0.0/15
+iptables -N DOCKER-USER 2>/dev/null || true
+iptables -C DOCKER-USER -s "$NET" -j ACCEPT 2>/dev/null \
+  || iptables -I DOCKER-USER 1 -s "$NET" -j ACCEPT
+iptables -C DOCKER-USER -d "$NET" -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT 2>/dev/null \
+  || iptables -I DOCKER-USER 2 -d "$NET" -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT

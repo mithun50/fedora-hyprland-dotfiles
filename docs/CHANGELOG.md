@@ -11,9 +11,9 @@
 - `hotspot json` (status for the shell)
 - `hotspot sources`, `hotspot eth on|off [device]` (any Ethernet/USB-Ethernet port)
 - Launcher **Sleep** action removed (suspend breaks the display on this laptop)
-- Docker `ip-forward-no-drop` so Docker doesn't block forwarded traffic
 
 ### Fixed
+- **Hotspot/cable clients had no internet**: Docker's iptables `FORWARD DROP` dropped forwarded traffic. New `sharing-firewall.service` adds ACCEPT rules to `DOCKER-USER` (survives Docker restarts). Replaces the ineffective `ip-forward-no-drop` daemon.json
 - `sync-from-system.sh`: copes with read-only autostart files and root-only files; drops the rustup `.cargo/env` line
 
 ## 2026-12-12

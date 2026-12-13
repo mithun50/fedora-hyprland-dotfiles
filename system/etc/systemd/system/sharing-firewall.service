@@ -1,0 +1,12 @@
+[Unit]
+Description=Allow hotspot / cable-sharing clients through Docker's FORWARD DROP
+Before=docker.service hotspot.service
+After=firewalld.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/libexec/sharing-firewall
+
+[Install]
+WantedBy=multi-user.target
