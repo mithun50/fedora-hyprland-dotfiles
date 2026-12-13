@@ -25,6 +25,7 @@ jobs:
           sh -n home/.local/bin/nvidia-run
           sh -n system/usr/local/libexec/hotspot-ap
           sh -n system/usr/local/libexec/sharing-firewall
+          sh -n system/etc/NetworkManager/dispatcher.d/50-hotspot-follow
           bash -n home/.local/bin/hotspot
           python3 -m py_compile home/.local/bin/router-panel
 

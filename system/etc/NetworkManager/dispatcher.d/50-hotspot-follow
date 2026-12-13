@@ -1,0 +1,20 @@
+#!/bin/sh
+# Keep the laptop's own Wi-Fi working while the hotspot (ap0) is on.
+# The card has one radio: with ap0 beaconing, wlo1 can't re-authenticate after a drop,
+# and ap0 must share wlo1's channel. So when Wi-Fi goes down, pause the AP; when it comes
+# back (maybe on another channel), restart the hotspot so it follows.
+IFACE="$1"; ACTION="$2"
+WIFI="$(sed -n 's/^WIFI=//p' /etc/hotspot/hotspot.conf 2>/dev/null)"; WIFI="${WIFI:-wlo1}"
+[ "$IFACE" = "$WIFI" ] || exit 0
+systemctl is-active -q hotspot.service || exit 0
+case "$ACTION" in
+  down)
+    [ -f /run/hotspot/hostapd.pid ] && kill "$(cat /run/hotspot/hostapd.pid)" 2>/dev/null
+    ip link set ap0 down 2>/dev/null
+    iw dev ap0 del 2>/dev/null   # Wi-Fi is down, so this is safe and frees the radio to scan
+    logger -t hotspot "Wi-Fi down: hotspot paused so $WIFI can reconnect" ;;
+  up)
+    logger -t hotspot "Wi-Fi up: restarting hotspot on the new channel"
+    systemctl restart --no-block hotspot.service ;;
+esac
+exit 0

@@ -13,6 +13,7 @@
 - Launcher **Sleep** action removed (suspend breaks the display on this laptop)
 
 ### Fixed
+- **Wi-Fi struggling to connect to the phone** (TROUBLESHOOTING #14): rtw89 power saving off (module options + NM `wifi.powersave=2`). Hotspot pauses when Wi-Fi drops and follows the new channel when it's back (NM dispatcher). `ap0` removed when Wi-Fi isn't connected (it blocked scans)
 - **Hotspot/cable clients had no internet**: Docker's iptables `FORWARD DROP` dropped forwarded traffic. New `sharing-firewall.service` adds ACCEPT rules to `DOCKER-USER` (survives Docker restarts). Replaces the ineffective `ip-forward-no-drop` daemon.json
 - `sync-from-system.sh`: copes with read-only autostart files and root-only files; drops the rustup `.cargo/env` line
 

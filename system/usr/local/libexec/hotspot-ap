@@ -17,10 +17,12 @@ down() {
   done
   nft delete table ip hotspot 2>/dev/null || true
   firewall-cmd -q --zone=nm-shared --remove-interface="$AP" 2>/dev/null || true
-  # Keep ap0 but take it down: deleting the interface makes rtw89 stall the Wi-Fi link
-  # ("timed out to flush queues"). A down AP interface costs nothing.
   ip addr flush dev "$AP" 2>/dev/null || true
   ip link set "$AP" down 2>/dev/null || true
+  # Deleting ap0 while Wi-Fi is connected makes rtw89 stall the link ("timed out to flush
+  # queues"), so then keep it (down). When Wi-Fi isn't connected, remove it: a leftover
+  # AP interface makes scans fail with EBUSY and the laptop can't find any network.
+  iw dev "$STA" link 2>/dev/null | grep -q '^Connected' || iw dev "$AP" del 2>/dev/null || true
   rm -rf "$RUN"
 }
 

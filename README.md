@@ -80,6 +80,7 @@ So any of these works: phone USB tethering → hotspot, Wi-Fi → Ethernet port,
 |---|---|
 | Black screen after resume (`i915 … Failed to enable link training`, `PSR aux error`) | `i915.enable_psr=0` kernel arg, plus `/usr/lib/systemd/system-sleep/50-hyprland-wake-screen`, which turns the display off and on again after resume to force a fresh link |
 | The link still fails after s2idle (the only sleep mode the firmware offers) | **Lid closed = lock + screen off, no suspend** (`/etc/systemd/logind.conf.d/10-lid-lock.conf` + lid binds in Hyprland). Auto-suspend is off; `SUPER+SHIFT+L` = lock + screen off |
+| Wi-Fi drops / won't reconnect to the phone (rtw89 firmware `SER` errors) | Power saving off: `/etc/modprobe.d/rtw89.conf` + NM `wifi.powersave=2`. The hotspot pauses while Wi-Fi reconnects (see TROUBLESHOOTING #14) |
 | `suspend-then-hibernate` can't work, because zram can't hold a hibernation image | Hibernation is never used |
 
 ### Terminal

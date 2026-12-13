@@ -45,6 +45,9 @@ sys_files=(
   /etc/polkit-1/rules.d/50-hotspot.rules
   /etc/NetworkManager/conf.d/50-hotspot-ap0.conf
   /usr/local/libexec/sharing-firewall
+  /etc/modprobe.d/rtw89.conf
+  /etc/NetworkManager/conf.d/20-wifi-powersave-off.conf
+  /etc/NetworkManager/dispatcher.d/50-hotspot-follow
   /etc/systemd/system/sharing-firewall.service
 )
 # never synced: /etc/hotspot/hotspot.conf (holds the hotspot password)
@@ -60,7 +63,8 @@ AL=/etc/plasmalogin.conf.d/10-autologin.conf
 { if [[ -r "$AL" ]]; then cat "$AL"; else sudo cat "$AL"; fi; } | sed 's/^User=.*/User=@USER@/' \
   > "$S/etc/plasmalogin.conf.d/10-autologin.conf"
 chmod +x "$S/usr/local/bin/power-profile-auto" "$S/usr/lib/systemd/system-sleep/50-hyprland-wake-screen" \
-  "$S/usr/local/libexec/hotspot-ap" "$S/usr/local/libexec/sharing-firewall"
+  "$S/usr/local/libexec/hotspot-ap" "$S/usr/local/libexec/sharing-firewall" \
+  "$S/etc/NetworkManager/dispatcher.d/50-hotspot-follow"
 
 # --- safety: refuse to leave secrets in the repo -----------------------
 if grep -rnE 'gho_|ghp_|github_pat_|-----BEGIN [A-Z ]*PRIVATE KEY|^psk=|^PASS=' "$REPO/home" "$REPO/system"; then

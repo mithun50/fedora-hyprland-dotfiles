@@ -160,3 +160,18 @@ Fedora path fixes in `execs.lua`: polkit agent → `hyprpolkitagent`; geoclue ag
 
 The quick toggle and bar icon come from `patches/caelestia-shell/0001-hotspot-router.patch`. `scripts/install-caelestia.sh` reapplies it after `git pull`. If it prints `no longer applies`, upstream changed those files. Fix the patch: apply it by hand in `~/.local/src/caelestia-shell`, resolve, then run `git add -N . && git diff > …/0001-hotspot-router.patch`. The entries are enabled in `shell.json` (`bar.statusIcons` and `utilities.quickToggles`, id `hotspot`).
 
+## 14. Wi-Fi sometimes struggles to connect to the phone hotspot
+
+What the logs showed and what was done:
+
+| Cause | Evidence | Fix |
+|---|---|---|
+| rtw89 firmware crashes from power saving | `SER catches error: 0x1002`, `[ERR]fw PC = …`, laptop-side `reason=4` (inactivity) drops | `/etc/modprobe.d/rtw89.conf`: `disable_ps_mode`, `disable_aspm_l1/l1ss`, `disable_clkreq`. `/etc/NetworkManager/conf.d/20-wifi-powersave-off.conf`: `wifi.powersave = 2` |
+| Laptop hotspot holding the radio | With `ap0` up, each reconnect failed instantly (`CTRL-EVENT-SSID-TEMP-DISABLED … CONN_FAILED`), and scans returned `Device or resource busy` | `50-hotspot-follow` dispatcher: Wi-Fi down → pause the hotspot and remove `ap0`; Wi-Fi up → restart the hotspot on the new channel. `hotspot off` removes `ap0` when Wi-Fi isn't connected |
+| NetworkManager giving up | Default 4 autoconnect retries, then it stops trying | Per-machine: `nmcli con modify "<phone hotspot>" connection.autoconnect-retries 0` |
+| Phone hotspot not broadcasting | `ssid-not-found` and an empty scan, even with default driver settings | Phone side: turn off *"Turn off hotspot automatically"* / hotspot timeout, keep the phone screen-on while connecting, and prefer 2.4 GHz or "extend compatibility" |
+
+**Trade-off:** while the laptop's own hotspot is on and the laptop isn't connected to any Wi-Fi (for example it gets internet over USB), the single radio is busy as an access point and won't find other networks. Turn the hotspot off to join a Wi-Fi network; once joined, turning the hotspot on again works alongside it.
+
+Check quickly: `nmcli dev wifi list --rescan yes` (empty = nothing visible or the radio is busy), `journalctl -t hotspot`, `journalctl -k | grep rtw89`.
+
