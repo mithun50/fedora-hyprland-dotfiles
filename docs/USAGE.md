@@ -118,7 +118,7 @@ docker run --rm hello-world                 # Docker starts on demand
 
 ### Claude Code voice: hold the right mouse button
 With voice on in Claude Code (`/voice`), **holding the right mouse button** in a kitty window running `claude` works like holding `Space`: talk while it's held, let go to stop.
-- A quick right-click (under 250 ms) stays a normal right-click
+- A quick right-click (under 250 ms) does nothing in Claude Code. Claude Code's own right-click paste is turned off in `~/.config/kitty/kitty.conf` (right-button events aren't passed to apps that capture the mouse), so holding the button doesn't paste. Paste with `Ctrl+Shift+V`
 - Only kitty windows whose foreground program is `claude` are affected; everywhere else the right button is untouched. Left-click and text selection work normally
 - Configured at the end of `~/.config/caelestia/hypr-user.lua` (change `timeout = 250` to adjust the delay)
 

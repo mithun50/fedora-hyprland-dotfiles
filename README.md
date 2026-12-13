@@ -133,7 +133,7 @@ install.sh                       end-to-end installer (steps above)
 scripts/install-caelestia.sh     builds libcava, m3shapes, caelestia-shell, caelestia-cli
 scripts/sync-from-system.sh      copies live configs from this machine back into the repo
 patches/caelestia-shell/         Caelestia patch: hotspot quick toggle, bar icon + popout
-home/                            copied into ~   (hypr, caelestia, fish, autostart blockers, nvidia-run,
+home/                            copied into ~   (hypr, caelestia, fish, kitty, autostart blockers, nvidia-run,
                                                   hotspot CLI, PipeWire Bluetooth combine)
 system/                          copied into /   (zram, sysctl, logind, autologin, firefox policy,
                                                   udev + service + script for auto power profile,

@@ -16,6 +16,7 @@ for f in hypr-user.lua hypr-vars.lua shell.json user-config.fish; do
   cp "$HOME/.config/caelestia/$f" "$H/.config/caelestia/$f"
 done
 cp "$HOME/.config/fish/config.fish" "$H/.config/fish/"
+mkdir -p "$H/.config/kitty" && cp "$HOME/.config/kitty/kitty.conf" "$H/.config/kitty/"
 cp "$HOME/.config/fish/conf.d/flutter-android.fish" "$H/.config/fish/conf.d/"
 cp "$HOME/.config/fish/functions/"*.fish "$H/.config/fish/functions/"
 # only the "Hidden=true" autostart blockers
