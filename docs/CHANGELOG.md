@@ -2,7 +2,7 @@
 
 ## 2026-12-13
 ### Added
-- Claude Code push-to-talk on the left mouse button (hold > 250 ms in a kitty window running `claude` = hold Space)
+- Claude Code push-to-talk on the **right** mouse button (hold > 250 ms in a kitty window running `claude` = hold Space). It was on the left button at first, which got in the way of selecting text
 - Discord autostart blocker file in `home/.config/autostart/`
 - **Router mode**: `hotspot` CLI + launcher toggle. Wi-Fi hotspot on a virtual `ap0` while staying on Wi-Fi (hostapd + dnsmasq + NAT), QR code, client list, Ethernet sharing (see TROUBLESHOOTING #12)
 - **Bluetooth multi-device**: "All Bluetooth speakers" combined output (PipeWire), BlueZ FastConnectable + battery reporting

@@ -116,11 +116,10 @@ ngrok http 3000                             # public URL for a local server (run
 docker run --rm hello-world                 # Docker starts on demand
 ```
 
-### Claude Code voice: hold the left mouse button
-With voice on in Claude Code (`/voice`), **holding the left mouse button** in a kitty window running `claude` works like holding `Space`: talk while it's held, let go to stop.
-- A quick click (under 250 ms) is a normal click, so focusing the window doesn't type a space
-- Only kitty windows whose foreground program is `claude` are affected; everywhere else the left button is untouched
-- Dragging to select text for longer than 250 ms in Claude Code also starts recording. Hold `Shift` while dragging to select without recording
+### Claude Code voice: hold the right mouse button
+With voice on in Claude Code (`/voice`), **holding the right mouse button** in a kitty window running `claude` works like holding `Space`: talk while it's held, let go to stop.
+- A quick right-click (under 250 ms) stays a normal right-click
+- Only kitty windows whose foreground program is `claude` are affected; everywhere else the right button is untouched. Left-click and text selection work normally
 - Configured at the end of `~/.config/caelestia/hypr-user.lua` (change `timeout = 250` to adjust the delay)
 
 ## Apps

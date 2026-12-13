@@ -120,7 +120,7 @@ So any of these works: phone USB tethering → hotspot, Wi-Fi → Ethernet port,
 | `CTRL+ALT+R` | Record screen | `SUPER+SHIFT+C` | Colour picker |
 | `SUPER+S` | Scratchpad | `CTRL+SUPER+ALT+R` | Restart shell |
 | `SUPER+SHIFT+H` | Router (internet sharing) | | |
-| Hold left mouse (in Claude Code) | Push-to-talk, same as holding Space | | |
+| Hold right mouse (in Claude Code) | Push-to-talk, same as holding Space | | |
 
 Full list: `~/.config/hypr/hyprland/keybinds.lua` and `~/.config/hypr/variables.lua`.
 

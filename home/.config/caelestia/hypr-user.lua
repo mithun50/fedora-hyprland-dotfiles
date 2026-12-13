@@ -35,7 +35,7 @@ hl.bind("switch:on:Lid Switch",  hl.dsp.dpms({ action = "disable" }), { locked =
 hl.bind("switch:off:Lid Switch", hl.dsp.dpms({ action = "enable" }),  { locked = true })
 
 -- Claude Code push-to-talk: in a kitty window whose foreground program is `claude`,
--- holding the LEFT mouse button acts like holding SPACE (voice hold-to-talk, enable with /voice).
+-- holding the RIGHT mouse button acts like holding SPACE (voice hold-to-talk, enable with /voice).
 -- A short click is left alone (no stray space); the hold kicks in after 250 ms.
 local function read_file(path)
     local f = io.open(path, "r")
@@ -65,7 +65,7 @@ local function ptt_key(state)
     hl.dispatch(hl.dsp.send_key_state({ mods = "", key = "space", state = state, window = ptt.win }))
 end
 
-hl.bind("mouse:272", function()
+hl.bind("mouse:273", function()
     local w = hl.get_active_window()
     if not (w and w.class == "kitty" and runs_claude(w.pid)) then return end
     ptt.win = "address:" .. w.address
@@ -76,7 +76,7 @@ hl.bind("mouse:272", function()
     end, { timeout = 250, type = "oneshot" })
 end, { non_consuming = true })
 
-hl.bind("mouse:272", function()
+hl.bind("mouse:273", function()
     if ptt.timer then ptt.timer:set_enabled(false); ptt.timer = nil end
     if ptt.held then ptt_key("up"); ptt.held = false end
 end, { release = true, non_consuming = true })
