@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Hotspot (toggle)
+Comment=Share this laptop's internet over Wi-Fi
+Exec=hotspot toggle
+Icon=network-wireless-hotspot
+Terminal=false
+Categories=Network;

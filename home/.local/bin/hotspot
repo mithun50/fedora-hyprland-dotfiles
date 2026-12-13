@@ -1,0 +1,76 @@
+#!/usr/bin/env bash
+# hotspot - use the laptop as a router.
+#   hotspot on [name] [password]   Wi-Fi hotspot, while staying connected to Wi-Fi/Ethernet
+#   hotspot off | toggle | show | clients
+#   hotspot eth on|off             share internet to a device plugged into the Ethernet port
+set -uo pipefail
+CONF=/etc/hotspot/hotspot.conf
+LEASES=/run/hotspot/leases
+ETH="${HOTSPOT_ETH:-eno1}"
+ETHCON="Share to Ethernet"
+
+say() { if [[ -t 1 ]]; then echo "$*"; else notify-send -a Hotspot "Hotspot" "$*" 2>/dev/null || echo "$*"; fi; }
+die() { say "Error: $*"; exit 1; }
+get() { sed -n "s/^$1=//p" "$CONF" 2>/dev/null | tail -n 1; }
+set_kv() {  # set_kv KEY VALUE  (file is root:wheel 0660)
+  [[ -w $CONF ]] || die "$CONF is not writable (re-run install.sh system)"
+  local tmp; tmp="$(grep -v "^$1=" "$CONF")"
+  printf '%s\n%s=%s\n' "$tmp" "$1" "$2" | sed '/^$/d' > "$CONF"
+}
+is_on() { systemctl is-active -q hotspot.service; }
+
+on() {
+  local name="${1:-}" pass="${2:-}"
+  [[ -n $pass && ${#pass} -lt 8 ]] && die "password must be at least 8 characters"
+  [[ -n $name ]] && set_kv SSID "$name"
+  [[ -n $pass ]] && set_kv PASS "$pass"
+  if is_on; then systemctl restart hotspot.service; else systemctl start hotspot.service; fi \
+    || die "could not start. Details: journalctl -u hotspot -n 20"
+  show
+}
+
+off() { systemctl stop hotspot.service; say "Hotspot off"; }
+
+show() {
+  local ssid pass; ssid="$(get SSID)"; pass="$(get PASS)"
+  if [[ -t 1 ]]; then
+    echo "Hotspot: $(is_on && echo ON || echo off)"
+    echo "  Name:     $ssid"
+    echo "  Password: $pass"
+    is_on && command -v qrencode >/dev/null && qrencode -t ansiutf8 "WIFI:T:WPA;S:${ssid};P:${pass};;"
+  else
+    say "$(is_on && echo ON || echo off) - $ssid / $pass"
+  fi
+}
+
+clients() {
+  is_on || die "hotspot is off"
+  echo "Connected devices:"
+  iw dev ap0 station dump | awk '/^Station/ {print $2}' | while read -r mac; do
+    local line; line="$(grep -i "$mac" "$LEASES" 2>/dev/null | awk '{print $3"  "$4}')"
+    echo "  $mac  ${line:-(no IP yet)}"
+  done
+}
+
+eth() {
+  case "${1:-}" in
+    on)
+      nmcli -t -f NAME con show | grep -qxF "$ETHCON" || nmcli con add type ethernet ifname "$ETH" \
+        con-name "$ETHCON" autoconnect no ipv4.method shared ipv6.method ignore >/dev/null
+      if nmcli con up "$ETHCON" >/dev/null 2>&1; then say "Sharing internet on Ethernet ($ETH)"
+      else die "plug a cable into $ETH first"; fi ;;
+    off) nmcli con down "$ETHCON" >/dev/null 2>&1; say "Ethernet sharing off" ;;
+    *) die "usage: hotspot eth on|off" ;;
+  esac
+}
+
+case "${1:-show}" in
+  on) shift; on "$@" ;;
+  off) off ;;
+  toggle) if is_on; then off; else on; fi ;;
+  show|status) show ;;
+  clients) clients ;;
+  eth) shift; eth "$@" ;;
+  -h|--help|help) sed -n '2,5p' "$0" | sed 's/^# \{0,1\}//' ;;
+  *) die "unknown command '$1' (try: hotspot help)" ;;
+esac

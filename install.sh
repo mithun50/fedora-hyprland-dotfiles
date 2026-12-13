@@ -60,6 +60,7 @@ PKGS_CAELESTIA_BUILD=(
   python3-build python3-installer python3-hatchling python3-hatch-vcs python3-pillow python3-pip
 )
 PKGS_SYSTEM=(
+  hostapd dnsmasq qrencode iw
   tuned tuned-ppd thermald
   ffmpeg libva-nvidia-driver intel-media-driver libva-utils vulkan-tools mesa-demos
 )
@@ -142,6 +143,19 @@ step_system() {
   sudo udevadm control --reload-rules
   sudo systemd-tmpfiles --create /etc/tmpfiles.d/mglru-min-ttl.conf
   sudo systemctl kill -s HUP systemd-logind || true
+
+  log "Router: Wi-Fi hotspot (hostapd on ap0), Bluetooth multi-device tweaks"
+  if [[ ! -f /etc/hotspot/hotspot.conf ]]; then
+    local P; P="$(set +o pipefail; LC_ALL=C tr -dc 'A-Za-z0-9' </dev/urandom | head -c 12)"
+    local W; W="$(iw dev | awk '/Interface/ && $2 !~ /^(ap|p2p)/ {print $2; exit}')"
+    sudo install -d -m 0770 -o root -g wheel /etc/hotspot
+    printf 'SSID=%s-hotspot\nPASS=%s\nCOUNTRY=IN\nWIFI=%s\n' "$(hostname -s)" "$P" "${W:-wlo1}" \
+      | sudo tee /etc/hotspot/hotspot.conf >/dev/null
+    sudo chown root:wheel /etc/hotspot/hotspot.conf && sudo chmod 0660 /etc/hotspot/hotspot.conf
+  fi
+  sudo sed -i -e 's/^#FastConnectable = false/FastConnectable = true/' \
+              -e 's/^#Experimental = false/Experimental = true/' /etc/bluetooth/main.conf
+  sudo nmcli general reload 2>/dev/null || true
 
   log "Services: enable performance/power, disable unneeded"
   sudo systemctl enable --now tuned tuned-ppd thermald fstrim.timer

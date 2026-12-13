@@ -1,0 +1,84 @@
+#!/bin/sh
+# Root helper for hotspot.service: a Wi-Fi access point on a virtual interface (ap0)
+# so the laptop stays connected to Wi-Fi (wlo1) and shares it at the same time.
+# hostapd = the access point, dnsmasq = DHCP/DNS, nftables = NAT.
+# Settings come from /etc/hotspot/hotspot.conf (written by `hotspot`).
+set -eu
+CONF=/etc/hotspot/hotspot.conf
+RUN=/run/hotspot
+AP=ap0
+NET=10.43.0
+get() { sed -n "s/^$1=//p" "$CONF" | tail -n 1; }
+SSID="$(get SSID)"; PASS="$(get PASS)"; COUNTRY="$(get COUNTRY)"; STA="$(get WIFI)"; STA="${STA:-wlo1}"
+
+down() {
+  for p in hostapd dnsmasq; do
+    [ -f "$RUN/$p.pid" ] && kill "$(cat "$RUN/$p.pid")" 2>/dev/null || true
+  done
+  nft delete table ip hotspot 2>/dev/null || true
+  firewall-cmd -q --zone=nm-shared --remove-interface="$AP" 2>/dev/null || true
+  # Keep ap0 but take it down: deleting the interface makes rtw89 stall the Wi-Fi link
+  # ("timed out to flush queues"). A down AP interface costs nothing.
+  ip addr flush dev "$AP" 2>/dev/null || true
+  ip link set "$AP" down 2>/dev/null || true
+  rm -rf "$RUN"
+}
+
+up() {
+  [ -n "$SSID" ] && [ "${#PASS}" -ge 8 ] || { echo "set SSID and PASS (8+ chars) in $CONF" >&2; exit 1; }
+  down
+  mkdir -p "$RUN"
+  # The AP must sit on the same channel as the Wi-Fi link (the card has one radio).
+  freq="$(iw dev "$STA" link 2>/dev/null | awk '/freq:/ {print int($2); exit}')"
+  if [ -z "$freq" ]; then ch=6; mode=g
+  elif [ "$freq" -ge 5925 ]; then echo "Wi-Fi is on 6 GHz; can't share that channel" >&2; exit 1
+  elif [ "$freq" -eq 2484 ]; then ch=14; mode=g
+  elif [ "$freq" -lt 2484 ]; then ch=$(( (freq - 2407) / 5 )); mode=g
+  else ch=$(( (freq - 5000) / 5 )); mode=a
+  fi
+
+  mac="$(cat "/sys/class/net/$STA/address")"
+  case "$mac" in 02:*) addr="06:${mac#*:}" ;; *) addr="02:${mac#*:}" ;; esac
+  if ! iw dev "$AP" info >/dev/null 2>&1; then
+    iw dev "$STA" interface add "$AP" type __ap addr "$addr"
+  fi
+  ip addr add "$NET.1/24" dev "$AP"
+
+  : > "$RUN/hostapd.conf"; chmod 600 "$RUN/hostapd.conf"
+  cat > "$RUN/hostapd.conf" <<CFG
+interface=$AP
+driver=nl80211
+ssid=$SSID
+country_code=${COUNTRY:-IN}
+hw_mode=$mode
+channel=$ch
+ieee80211n=1
+ieee80211ac=$([ "$mode" = a ] && echo 1 || echo 0)
+wmm_enabled=1
+auth_algs=1
+wpa=2
+wpa_key_mgmt=WPA-PSK
+rsn_pairwise=CCMP
+wpa_passphrase=$PASS
+CFG
+  hostapd -B -P "$RUN/hostapd.pid" "$RUN/hostapd.conf" >"$RUN/hostapd.log" 2>&1 || {
+    cat "$RUN/hostapd.log" >&2; down; exit 1; }
+
+  dnsmasq --conf-file=/dev/null --interface="$AP" --bind-interfaces --except-interface=lo \
+    --dhcp-range="$NET.10,$NET.250,255.255.255.0,12h" --dhcp-option=option:router,"$NET.1" \
+    --dhcp-leasefile="$RUN/leases" --pid-file="$RUN/dnsmasq.pid"
+
+  sysctl -qw net.ipv4.ip_forward=1
+  firewall-cmd -q --zone=nm-shared --add-interface="$AP"
+  nft -f - <<NFT
+table ip hotspot {
+  chain post { type nat hook postrouting priority srcnat; ip saddr $NET.0/24 oifname != "$AP" masquerade; }
+}
+NFT
+}
+
+case "${1:-}" in
+  up) up ;;
+  down) down ;;
+  *) echo "usage: $0 up|down" >&2; exit 2 ;;
+esac

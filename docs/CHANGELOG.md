@@ -4,6 +4,12 @@
 ### Added
 - Claude Code push-to-talk on the left mouse button (hold > 250 ms in a kitty window running `claude` = hold Space)
 - Discord autostart blocker file in `home/.config/autostart/`
+- **Router mode**: `hotspot` CLI + launcher toggle. Wi-Fi hotspot on a virtual `ap0` while staying on Wi-Fi (hostapd + dnsmasq + NAT), QR code, client list, Ethernet sharing (see TROUBLESHOOTING #12)
+- **Bluetooth multi-device**: "All Bluetooth speakers" combined output (PipeWire), BlueZ FastConnectable + battery reporting
+- Docker `ip-forward-no-drop` so Docker doesn't block forwarded traffic
+
+### Fixed
+- `sync-from-system.sh`: copes with read-only autostart files and root-only files; drops the rustup `.cargo/env` line
 
 ## 2026-12-12
 ### Added

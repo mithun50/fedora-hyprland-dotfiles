@@ -143,3 +143,16 @@ There are no Fedora packages for Caelestia, `libcava` or `m3shapes`, and the `gm
 - **caelestia-cli**: wheel built with `python -m build`, plus `materialyoucolor` from pip
 
 Fedora path fixes in `execs.lua`: polkit agent → `hyprpolkitagent`; geoclue agent → `/usr/libexec/geoclue-2.0/demos/agent`.
+
+## 12. Hotspot while connected to Wi-Fi (Realtek rtw89)
+
+**Goal:** share the laptop's internet over Wi-Fi without disconnecting from Wi-Fi.
+
+**What didn't work:** NetworkManager's built-in hotspot on a second interface. When NM takes `ap0`, wpa_supplicant switches it to station mode, and the card allows only one station interface (`#{ managed } <= 1`). Bringing it up fails with `Device or resource busy`.
+
+**Fix:** `hotspot.service` runs `/usr/local/libexec/hotspot-ap`, which creates `ap0` (type AP, same channel as `wlo1`) and runs hostapd, dnsmasq (DHCP/DNS) and an nftables masquerade table. `ap0` is unmanaged in NM (`/etc/NetworkManager/conf.d/50-hotspot-ap0.conf`) and goes in firewalld's `nm-shared` zone.
+
+**Driver quirk:** deleting `ap0` made rtw89 log `timed out to flush queues` and stalled the Wi-Fi link until it reconnected. So `hotspot off` keeps `ap0` and only takes it down. If Wi-Fi ever gets stuck after using the hotspot: `nmcli dev up wlo1`.
+
+**Docker:** Docker sets the iptables FORWARD policy to DROP, which would cut hotspot clients off whenever Docker runs. `/etc/docker/daemon.json` sets `"ip-forward-no-drop": true`.
+

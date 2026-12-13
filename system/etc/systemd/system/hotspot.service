@@ -1,0 +1,10 @@
+[Unit]
+Description=Wi-Fi hotspot on ap0 (stays connected to Wi-Fi at the same time)
+After=NetworkManager.service firewalld.service
+Wants=firewalld.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/libexec/hotspot-ap up
+ExecStop=/usr/local/libexec/hotspot-ap down

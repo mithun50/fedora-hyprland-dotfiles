@@ -52,6 +52,18 @@ Personal overrides live in `~/.config/caelestia/` and survive updates to the Cae
 - **Automatic profile:** charger plugged in → *performance*; on battery → *balanced*. A udev rule runs `power-profile-auto` on every plug/unplug and at boot
 - Hyprland `direct_scanout` for fullscreen games; `NetworkManager-wait-online` disabled for faster boot
 
+### Router mode (share internet)
+- **Wi-Fi hotspot while staying on Wi-Fi**: `hotspot on`. A virtual interface `ap0` runs on the same Wi-Fi card (hostapd + dnsmasq + NAT), so the laptop keeps its own connection. It shows the name, password and a QR code to scan
+- **Share to Ethernet**: `hotspot eth on`. A device plugged into the Ethernet port gets internet from the laptop
+- `hotspot clients` lists connected devices. The launcher has a **Hotspot (toggle)** entry, and no password is needed (polkit rule for `hotspot.service`)
+- The hotspot password lives only in `/etc/hotspot/hotspot.conf` (root:wheel 0660, generated at install, never in the repo)
+- Docker set to `ip-forward-no-drop` so it doesn't block forwarded hotspot traffic
+
+### Bluetooth: several devices at once
+- Connect as many devices as you like (Caelestia's Bluetooth panel or `bluetoothctl`)
+- **All Bluetooth speakers** output (PipeWire combine-stream) plays to every connected Bluetooth headset or speaker at the same time. Pick it in the volume menu or `pavucontrol`
+- BlueZ `FastConnectable` (quicker reconnects) and `Experimental` (battery levels) enabled
+
 ### Laptop fixes (HP + Intel eDP)
 | Problem | Fix |
 |---|---|
@@ -108,10 +120,12 @@ Full list: `~/.config/hypr/hyprland/keybinds.lua` and `~/.config/hypr/variables.
 install.sh                       end-to-end installer (steps above)
 scripts/install-caelestia.sh     builds libcava, m3shapes, caelestia-shell, caelestia-cli
 scripts/sync-from-system.sh      copies live configs from this machine back into the repo
-home/                            copied into ~   (hypr, caelestia, fish, autostart blockers, nvidia-run)
+home/                            copied into ~   (hypr, caelestia, fish, autostart blockers, nvidia-run,
+                                                  hotspot CLI, PipeWire Bluetooth combine)
 system/                          copied into /   (zram, sysctl, logind, autologin, firefox policy,
                                                   udev + service + script for auto power profile,
-                                                  resume hook, MGLRU tmpfiles, VS Code repo)
+                                                  resume hook, MGLRU tmpfiles, VS Code repo,
+                                                  hotspot service + helper + polkit rule, Docker)
 docs/                            troubleshooting, usage guide, changelog
 .github/workflows/check.yml      CI: shellcheck + syntax checks + secret scan on every push
 ```
@@ -128,6 +142,6 @@ git commit -am "update configs" && git push
 ```
 
 ## Notes
-- Contains no passwords or Wi-Fi keys. Set those up on each machine.
+- Contains no passwords or Wi-Fi keys. Set those up on each machine (the hotspot gets a random password at install; change it with `hotspot on <name> <password>`).
 - `system/etc/plasmalogin.conf.d/10-autologin.conf` uses `@USER@`, which `install.sh` replaces with your username.
 - Avoid **Suspend** in the power menu on this laptop, because of the eDP issue above. Lock / Shutdown / Reboot are fine.

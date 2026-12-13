@@ -24,6 +24,26 @@ Day-to-day reference for this setup.
 - `SUPER+SHIFT+L`: the same, without closing the lid
 - For long trips in a bag, **shut down**. Suspend isn't used (see [TROUBLESHOOTING](TROUBLESHOOTING.md#4-black-screen-after-waking-from-sleep--opening-the-lid))
 
+## Router mode / hotspot
+
+```bash
+hotspot on                          # start (keeps your own Wi-Fi connected); prints name, password, QR
+hotspot on "MyNet" "secret123"      # change name/password (8+ chars) and start
+hotspot                             # show name, password, QR code
+hotspot clients                     # connected devices with IP and name
+hotspot off
+hotspot eth on | off                # share internet to a device on the Ethernet port
+```
+Or use **Hotspot (toggle)** in the launcher.
+- The hotspot uses the **same channel** as your Wi-Fi connection (the card has one radio). On a 5 GHz radar (DFS) channel or 6 GHz it may refuse to start. Connect to a 2.4 GHz network and retry
+- If you switch Wi-Fi networks while it's on, run `hotspot on` again to follow the new channel
+- Devices get `10.43.0.x` addresses; logs: `journalctl -u hotspot`
+
+## Bluetooth: several devices at once
+- Connect each device from the Bluetooth panel (or `bluetoothctl connect <MAC>`). Several can stay connected together (headphones + mouse + keyboard, two headsets…)
+- To play audio on **all Bluetooth speakers/headsets at once**, choose the output **All Bluetooth speakers** in the volume menu or `pavucontrol`. Devices that connect later join it automatically
+- Battery levels of supported devices show up in the Bluetooth panel
+
 ## NVIDIA
 
 ```bash
