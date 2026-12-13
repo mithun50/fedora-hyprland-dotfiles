@@ -156,3 +156,7 @@ Fedora path fixes in `execs.lua`: polkit agent → `hyprpolkitagent`; geoclue ag
 
 **Docker:** Docker sets the iptables FORWARD policy to DROP, which would cut hotspot clients off whenever Docker runs. `/etc/docker/daemon.json` sets `"ip-forward-no-drop": true`.
 
+## 13. Hotspot toggle/icon missing after a Caelestia update
+
+The quick toggle and bar icon come from `patches/caelestia-shell/0001-hotspot-router.patch`. `scripts/install-caelestia.sh` reapplies it after `git pull`. If it prints `no longer applies`, upstream changed those files. Fix the patch: apply it by hand in `~/.local/src/caelestia-shell`, resolve, then run `git add -N . && git diff > …/0001-hotspot-router.patch`. The entries are enabled in `shell.json` (`bar.statusIcons` and `utilities.quickToggles`, id `hotspot`).
+

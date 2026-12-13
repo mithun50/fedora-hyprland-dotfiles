@@ -26,7 +26,9 @@ Day-to-day reference for this setup.
 
 ## Router mode / hotspot
 
-**Easiest:** press `SUPER+SHIFT+H` (or launcher → **Router**, or type `>router`).
+**Quickest:** hover the **hotspot icon** in the left bar (below Bluetooth) for an on/off switch and status, or use the **Hotspot** button in Quick toggles (utilities panel). The bar icon is filled when you're sharing.
+
+**Full control:** press `SUPER+SHIFT+H` (or launcher → **Router**, or type `>router`, or **Open Router** in the bar popout).
 
 | In the Router app | |
 |---|---|

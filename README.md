@@ -53,6 +53,8 @@ Personal overrides live in `~/.config/caelestia/` and survive updates to the Cae
 - Hyprland `direct_scanout` for fullscreen games; `NetworkManager-wait-online` disabled for faster boot
 
 ### Router mode (share internet)
+**In the Caelestia shell:** a **hotspot icon in the left bar** (hover it: on/off switch, network name, connected devices, internet source, *Open Router*) and a **Hotspot quick toggle** in the utilities panel. These are a small patch to Caelestia (`patches/caelestia-shell/`), reapplied by `scripts/install-caelestia.sh` after every update.
+
 **Router app** (`SUPER+SHIFT+H`, or **Router** in the launcher, or `>router`): one window to manage it all.
 - **Internet source**: every connection that can supply internet (Wi-Fi, Ethernet/LAN, USB tethering from a phone, Bluetooth tethering, mobile broadband), with the one in use marked. Whatever you share goes out through that one
 - **Wi-Fi hotspot**: on/off switch, edit name and password, QR code to join
@@ -130,6 +132,7 @@ Full list: `~/.config/hypr/hyprland/keybinds.lua` and `~/.config/hypr/variables.
 install.sh                       end-to-end installer (steps above)
 scripts/install-caelestia.sh     builds libcava, m3shapes, caelestia-shell, caelestia-cli
 scripts/sync-from-system.sh      copies live configs from this machine back into the repo
+patches/caelestia-shell/         Caelestia patch: hotspot quick toggle, bar icon + popout
 home/                            copied into ~   (hypr, caelestia, fish, autostart blockers, nvidia-run,
                                                   hotspot CLI, PipeWire Bluetooth combine)
 system/                          copied into /   (zram, sysctl, logind, autologin, firefox policy,

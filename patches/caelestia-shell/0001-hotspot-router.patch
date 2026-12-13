@@ -1,0 +1,256 @@
+diff --git a/modules/bar/components/StatusIcons.qml b/modules/bar/components/StatusIcons.qml
+index 90ad09b5..9b6d7eff 100644
+--- a/modules/bar/components/StatusIcons.qml
++++ b/modules/bar/components/StatusIcons.qml
+@@ -134,6 +134,18 @@ StyledRect {
+                         }
+                     }
+                 }
++                DelegateChoice {
++                    roleValue: "hotspot"
++                    delegate: EntryWrapper {
++                        MaterialIcon {
++                            animate: true
++                            text: Hotspot.sharing ? "wifi_tethering" : "portable_wifi_off"
++                            color: root.colour
++                            fill: Hotspot.sharing ? 1 : 0
++                            opacity: Hotspot.sharing ? 1 : 0.6
++                        }
++                    }
++                }
+                 DelegateChoice {
+                     roleValue: "battery"
+                     delegate: EntryWrapper {
+diff --git a/modules/bar/popouts/Content.qml b/modules/bar/popouts/Content.qml
+index 86ec53f2..85fd93d8 100644
+--- a/modules/bar/popouts/Content.qml
++++ b/modules/bar/popouts/Content.qml
+@@ -102,6 +102,13 @@ Item {
+             }
+         }
+ 
++        Popout {
++            name: "hotspot"
++            sourceComponent: HotspotPopout {
++                popouts: root.popouts
++            }
++        }
++
+         Popout {
+             name: "battery"
+             sourceComponent: Battery {}
+diff --git a/modules/bar/popouts/HotspotPopout.qml b/modules/bar/popouts/HotspotPopout.qml
+new file mode 100644
+index 00000000..c9c5de66
+--- /dev/null
++++ b/modules/bar/popouts/HotspotPopout.qml
+@@ -0,0 +1,100 @@
++pragma ComponentBehavior: Bound
++
++import QtQuick
++import QtQuick.Layouts
++import Caelestia.Config
++import Caelestia.I18n
++import qs.components
++import qs.components.controls
++import qs.services
++
++ColumnLayout {
++    id: root
++
++    required property PopoutState popouts
++
++    width: 300
++    spacing: Tokens.spacing.small
++
++    StyledText {
++        Layout.topMargin: Tokens.padding.medium
++        Layout.rightMargin: Tokens.padding.extraSmall
++        text: Tr.tr("Hotspot")
++        font: Tokens.font.body.builders.medium.weight(Font.Medium).build()
++    }
++
++    RowLayout {
++        Layout.fillWidth: true
++        Layout.rightMargin: Tokens.padding.extraSmall
++        spacing: Tokens.spacing.medium
++
++        StyledText {
++            Layout.fillWidth: true
++            text: Tr.trCtx("Wi-Fi hotspot", "toggle label")
++        }
++
++        StyledSwitch {
++            checked: Hotspot.active
++            enabled: !Hotspot.busy
++            onToggled: Hotspot.setActive(checked)
++        }
++    }
++
++    InfoLine {
++        icon: "wifi_tethering"
++        text: Hotspot.ssid ? Tr.tr("Name: %1").arg(Hotspot.ssid) : Tr.tr("Not set up")
++    }
++
++    InfoLine {
++        icon: "devices"
++        visible: Hotspot.sharing
++        text: Tr.trN("%n device connected", "%n devices connected", Hotspot.clients)
++    }
++
++    InfoLine {
++        icon: "public"
++        text: Hotspot.source ? Tr.tr("Internet from: %1").arg(Hotspot.source) : Tr.tr("No internet connection")
++    }
++
++    InfoLine {
++        icon: "settings_ethernet"
++        visible: Hotspot.ethShares.length > 0
++        text: Tr.tr("Sharing on cable: %1").arg(Hotspot.ethShares)
++    }
++
++    IconTextButton {
++        Layout.fillWidth: true
++        Layout.topMargin: Tokens.spacing.medium
++        inactiveColour: Colours.palette.m3primaryContainer
++        inactiveOnColour: Colours.palette.m3onPrimaryContainer
++        verticalPadding: Tokens.padding.extraSmall
++        text: Tr.tr("Open Router")
++        icon: "router"
++
++        onClicked: {
++            root.popouts.hasCurrent = false;
++            Hotspot.openPanel();
++        }
++    }
++
++    component InfoLine: RowLayout {
++        property string icon
++        property string text
++
++        Layout.fillWidth: true
++        Layout.rightMargin: Tokens.padding.extraSmall
++        spacing: Tokens.spacing.small
++
++        MaterialIcon {
++            text: parent.icon
++            color: Colours.palette.m3onSurfaceVariant
++        }
++
++        StyledText {
++            Layout.fillWidth: true
++            text: parent.text
++            color: Colours.palette.m3onSurfaceVariant
++            elide: Text.ElideRight
++        }
++    }
++}
+diff --git a/modules/utilities/cards/Toggles.qml b/modules/utilities/cards/Toggles.qml
+index 6cf1669c..53dbac0e 100644
+--- a/modules/utilities/cards/Toggles.qml
++++ b/modules/utilities/cards/Toggles.qml
+@@ -109,6 +109,15 @@ StyledRect {
+                         }
+                     }
+                 }
++                DelegateChoice {
++                    roleValue: "hotspot"
++                    delegate: Toggle {
++                        icon: "wifi_tethering"
++                        checked: Hotspot.active
++                        enabled: !Hotspot.busy
++                        onClicked: Hotspot.toggle()
++                    }
++                }
+                 DelegateChoice {
+                     roleValue: "settings"
+                     delegate: Toggle {
+diff --git a/services/Hotspot.qml b/services/Hotspot.qml
+new file mode 100644
+index 00000000..1a7954ce
+--- /dev/null
++++ b/services/Hotspot.qml
+@@ -0,0 +1,83 @@
++pragma Singleton
++
++import QtQuick
++import Quickshell
++import Quickshell.Io
++
++// Router / hotspot state from the `hotspot` CLI (fedora-hyprland-dotfiles).
++Singleton {
++    id: root
++
++    property bool available: true
++    property bool active: false
++    property string ssid: ""
++    property int clients: 0
++    property string source: ""
++    property string ethShares: ""
++    readonly property bool sharing: active || ethShares.length > 0
++    readonly property bool busy: toggleProc.running
++
++    function refresh(): void {
++        if (!statusProc.running)
++            statusProc.running = true;
++    }
++
++    function setActive(on: bool): void {
++        if (toggleProc.running)
++            return;
++        root.active = on; // optimistic
++        toggleProc.command = ["hotspot", on ? "on" : "off"];
++        toggleProc.running = true;
++    }
++
++    function toggle(): void {
++        setActive(!active);
++    }
++
++    function stopEthSharing(): void {
++        Quickshell.execDetached(["hotspot", "eth", "off"]);
++    }
++
++    function openPanel(): void {
++        Quickshell.execDetached(["router-panel"]);
++    }
++
++    Process {
++        id: statusProc
++
++        command: ["hotspot", "json"]
++        stdout: StdioCollector {
++            onStreamFinished: {
++                try {
++                    const j = JSON.parse(text);
++                    root.available = true;
++                    if (!toggleProc.running)
++                        root.active = j.active;
++                    root.ssid = j.ssid;
++                    root.clients = j.clients;
++                    root.source = j.source;
++                    root.ethShares = j.eth;
++                } catch (e) {
++                    root.available = false;
++                }
++            }
++        }
++    }
++
++    Process {
++        id: toggleProc
++
++        environment: ({
++                HOTSPOT_PLAIN: "1"
++            })
++        onExited: root.refresh()
++    }
++
++    Timer {
++        interval: 4000
++        running: true
++        repeat: true
++        triggeredOnStart: true
++        onTriggered: root.refresh()
++    }
++}

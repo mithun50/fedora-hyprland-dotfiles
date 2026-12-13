@@ -24,7 +24,14 @@ echo "==> 2/4 m3shapes (Material 3 shapes QML module)"
   && cmake --build build && sudo cmake --install build)
 
 echo "==> 3/4 caelestia-shell"
-(cd caelestia-shell && git pull -q && cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+# Local patches (hotspot/router quick toggle, bar icon and popout) from the dotfiles repo:
+# taken off before pulling, put back after, so updates don't conflict.
+PATCHES="${CAELESTIA_PATCHES:-$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/../patches/caelestia-shell}"
+(cd caelestia-shell \
+  && for p in "$PATCHES"/*.patch; do [ -f "$p" ] && git apply -R --check "$p" 2>/dev/null && git apply -R "$p"; done; \
+  git pull -q \
+  && for p in "$PATCHES"/*.patch; do [ -f "$p" ] || continue; git apply "$p" || echo "!! $(basename "$p") no longer applies; skipping"; done; \
+  cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
   -DCMAKE_INSTALL_PREFIX=/usr -DINSTALL_LIBDIR=lib/caelestia \
   -DINSTALL_QSCONFDIR=/etc/xdg/quickshell/caelestia -DDISTRIBUTOR=fedora-manual \
   && cmake --build build && sudo cmake --install build)

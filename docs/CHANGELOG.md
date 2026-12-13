@@ -7,6 +7,8 @@
 - **Router mode**: `hotspot` CLI + launcher toggle. Wi-Fi hotspot on a virtual `ap0` while staying on Wi-Fi (hostapd + dnsmasq + NAT), QR code, client list, Ethernet sharing (see TROUBLESHOOTING #12)
 - **Bluetooth multi-device**: "All Bluetooth speakers" combined output (PipeWire), BlueZ FastConnectable + battery reporting
 - **Router app** (`router-panel`, GTK4/libadwaita): internet source (Wi-Fi, LAN, USB/Bluetooth tethering), hotspot switch + name/password + QR, per-port cable sharing, live connected-devices list, Bluetooth "all speakers" switch. `SUPER+SHIFT+H`, launcher entry, and Caelestia launcher actions (`>router`, `>hotspot`, `>share to ethernet`, `>stop sharing`)
+- **Caelestia integration** (patch in `patches/caelestia-shell/`): Hotspot quick toggle, hotspot status icon in the left bar with a hover popout (switch, name, devices, source, Open Router). `install-caelestia.sh` removes and reapplies local patches around `git pull`
+- `hotspot json` (status for the shell)
 - `hotspot sources`, `hotspot eth on|off [device]` (any Ethernet/USB-Ethernet port)
 - Launcher **Sleep** action removed (suspend breaks the display on this laptop)
 - Docker `ip-forward-no-drop` so Docker doesn't block forwarded traffic

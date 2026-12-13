@@ -78,6 +78,28 @@ sources() {
   done
 }
 
+json() {  # compact status for the Caelestia bar/quick toggle
+  local act=false n=0 ssid src kind=""
+  ssid="$(get SSID)"
+  if is_on; then act=true; n="$(iw dev ap0 station dump 2>/dev/null | grep -c '^Station')"; fi
+  src="$(ip route show default | awk '{print $5; exit}')"
+  case "$src" in
+    wl*) kind="Wi-Fi" ;;
+    en*|eth*)
+      case "$(basename "$(readlink -f "/sys/class/net/$src/device/driver" 2>/dev/null)")" in
+        rndis_host|cdc_ncm|cdc_ether|ipheth) kind="USB tethering" ;;
+        *) kind="Ethernet" ;;
+      esac ;;
+    bnep*) kind="Bluetooth tethering" ;;
+    ww*) kind="Mobile broadband" ;;
+    "") kind="" ;;
+    *) kind="$src" ;;
+  esac
+  local eth; eth="$(nmcli -t -f NAME con show --active | sed -n 's/^Share to //p' | paste -sd, -)"
+  ssid="${ssid//\\/\\\\}"; ssid="${ssid//\"/\\\"}"
+  printf '{"active":%s,"ssid":"%s","clients":%s,"source":"%s","eth":"%s"}\n' "$act" "$ssid" "$n" "$kind" "$eth"
+}
+
 case "${1:-show}" in
   on) shift; on "$@" ;;
   off) off ;;
@@ -86,6 +108,7 @@ case "${1:-show}" in
   clients) clients ;;
   eth) shift; eth "$@" ;;
   sources) sources ;;
+  json) json ;;
   -h|--help|help) sed -n '2,8p' "$0" | sed 's/^# \{0,1\}//' ;;
   *) die "unknown command '$1' (try: hotspot help)" ;;
 esac
