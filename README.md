@@ -93,6 +93,13 @@ So any of these works: phone USB tethering → hotspot, Wi-Fi → Ethernet port,
 - **All Bluetooth speakers** output (PipeWire combine-stream) plays to every connected Bluetooth headset or speaker at the same time. Pick it in the volume menu or `pavucontrol`
 - BlueZ `FastConnectable` (quicker reconnects) and `Experimental` (battery levels) enabled
 
+### Cooling (fans)
+**Dashboard → Cooling tab** (open the top drawer, next to Performance):
+- Live **CPU / GPU fan speed** (spinning icons, RPM bars), **CPU / GPU / SSD temperatures** (colour turns amber at 70 °C and red at 85 °C; GPU shows *Sleeping* when the RTX is powered off)
+- **Fan mode: Auto / Max**. HP firmware (`hp-wmi`, `pwm1_enable`) owns the fan curve; Linux can pick its curve (Auto) or full speed (Max). There is no per-RPM control on this model
+- **Power profile: Quiet / Balanced / Performance**, which also changes how hard the fans work (plugging in still switches to Performance automatically)
+- Polls only while the tab is open. `fanctl` gives the same from a terminal (`fanctl`, `fanctl mode max|auto`, `fanctl profile balanced`). A udev rule (`99-hp-fan-control.rules`) lets the `wheel` group switch the fan mode without sudo
+
 ### Laptop fixes (HP + Intel eDP)
 | Problem | Fix |
 |---|---|
@@ -152,7 +159,7 @@ Full list: `~/.config/hypr/hyprland/keybinds.lua` and `~/.config/hypr/variables.
 install.sh                       end-to-end installer (steps above)
 scripts/install-caelestia.sh     builds libcava, m3shapes, caelestia-shell, caelestia-cli
 scripts/sync-from-system.sh      copies live configs from this machine back into the repo
-patches/caelestia-shell/         Caelestia patch: hotspot + theme quick toggles, hotspot bar icon + popout
+patches/caelestia-shell/         Caelestia patch: hotspot + theme quick toggles, hotspot bar icon + popout, Cooling tab
 home/                            copied into ~   (hypr, caelestia, fish, kitty, autostart blockers, nvidia-run,
                                                   hotspot CLI, PipeWire Bluetooth combine)
 system/                          copied into /   (zram, sysctl, logind, autologin, firefox policy,

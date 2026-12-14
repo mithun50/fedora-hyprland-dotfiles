@@ -145,6 +145,420 @@ index 00000000..c9c5de66
 +        }
 +    }
 +}
+diff --git a/modules/dashboard/Content.qml b/modules/dashboard/Content.qml
+index b5abdbb4..925c9437 100644
+--- a/modules/dashboard/Content.qml
++++ b/modules/dashboard/Content.qml
+@@ -35,6 +35,12 @@ Item {
+                 text: Tr.tr("Performance"),
+                 enabled: Config.dashboard.showPerformance
+             },
++            {
++                component: coolingComponent,
++                iconName: "mode_fan",
++                text: Tr.tr("Cooling"),
++                enabled: true
++            },
+             {
+                 component: weatherComponent,
+                 iconName: "cloud",
+@@ -180,6 +186,12 @@ Item {
+                 Performance {}
+             }
+ 
++            Component {
++                id: coolingComponent
++
++                Cooling {}
++            }
++
+             Component {
+                 id: weatherComponent
+ 
+diff --git a/modules/dashboard/Cooling.qml b/modules/dashboard/Cooling.qml
+new file mode 100644
+index 00000000..9602af3b
+--- /dev/null
++++ b/modules/dashboard/Cooling.qml
+@@ -0,0 +1,378 @@
++pragma ComponentBehavior: Bound
++
++import QtQuick
++import QtQuick.Layouts
++import Quickshell.Io
++import Quickshell.Services.UPower
++import Caelestia.Config
++import Caelestia.I18n
++import qs.components
++import qs.components.controls
++import qs.services
++
++// Cooling tab (fedora-hyprland-dotfiles): fan speeds, temperatures, fan mode and power
++// profile for HP Victus/Omen laptops, via `fanctl`. Polls only while this tab is shown.
++Item {
++    id: root
++
++    property var s: ({
++            available: true,
++            fan1: 0,
++            fan2: 0,
++            mode: "auto",
++            writable: false,
++            cpuTemp: 0,
++            gpuTemp: 0,
++            ssdTemp: 0
++        })
++    property int maxRpm: 5500
++
++    function setMode(m: string): void {
++        if (modeProc.running || s.mode === m)
++            return;
++        s = Object.assign({}, s, {
++            mode: m
++        });
++        modeProc.command = ["fanctl", "mode", m];
++        modeProc.running = true;
++    }
++
++    function tempColour(t: int): color {
++        if (t >= 85)
++            return Colours.palette.m3error;
++        if (t >= 70)
++            return Colours.palette.m3tertiary;
++        return Colours.palette.m3primary;
++    }
++
++    implicitWidth: 840
++    implicitHeight: layout.implicitHeight
++
++    Process {
++        id: statusProc
++
++        command: ["fanctl", "json"]
++        stdout: StdioCollector {
++            onStreamFinished: {
++                try {
++                    const j = JSON.parse(text);
++                    if (modeProc.running)
++                        j.mode = root.s.mode;
++                    root.s = j;
++                    root.maxRpm = Math.max(root.maxRpm, j.fan1, j.fan2);
++                } catch (e) {}
++            }
++        }
++    }
++
++    Process {
++        id: modeProc
++
++        onExited: statusProc.running = true
++    }
++
++    Timer {
++        interval: 1500
++        running: root.visible
++        repeat: true
++        triggeredOnStart: true
++        onTriggered: {
++            if (!statusProc.running)
++                statusProc.running = true;
++        }
++    }
++
++    ColumnLayout {
++        id: layout
++
++        anchors.left: parent.left
++        anchors.right: parent.right
++        spacing: Tokens.spacing.medium
++
++        RowLayout {
++            Layout.leftMargin: Tokens.padding.large
++            Layout.rightMargin: Tokens.padding.large
++
++            Column {
++                Layout.fillWidth: true
++                spacing: Tokens.spacing.extraSmall
++
++                StyledText {
++                    text: Tr.tr("Cooling")
++                    font: Tokens.font.body.builders.large.size(28).weight(Font.DemiBold).build()
++                    color: Colours.palette.m3onSurface
++                }
++
++                StyledText {
++                    text: root.s.available ? (root.s.mode === "max" ? Tr.tr("Fans at full speed") : Tr.tr("Fans follow the firmware curve")) : Tr.tr("No fan sensors found")
++                    font: Tokens.font.body.small
++                    color: Colours.palette.m3onSurfaceVariant
++                }
++            }
++
++            StyledRect {
++                implicitWidth: modeChip.implicitWidth + Tokens.padding.large * 2
++                implicitHeight: modeChip.implicitHeight + Tokens.padding.small * 2
++                radius: Tokens.rounding.full
++                color: root.s.mode === "max" ? Colours.palette.m3tertiaryContainer : Colours.palette.m3secondaryContainer
++
++                StyledText {
++                    id: modeChip
++
++                    anchors.centerIn: parent
++                    text: root.s.mode === "max" ? Tr.tr("MAX") : Tr.tr("AUTO")
++                    font: Tokens.font.label.large
++                    color: root.s.mode === "max" ? Colours.palette.m3onTertiaryContainer : Colours.palette.m3onSecondaryContainer
++                }
++            }
++        }
++
++        RowLayout {
++            spacing: Tokens.spacing.medium
++
++            FanCard {
++                label: Tr.tr("CPU fan")
++                rpm: root.s.fan1
++                accent: Colours.palette.m3primary
++            }
++
++            FanCard {
++                label: Tr.tr("GPU fan")
++                rpm: root.s.fan2
++                accent: Colours.palette.m3secondary
++            }
++        }
++
++        RowLayout {
++            spacing: Tokens.spacing.medium
++
++            TempCard {
++                icon: "memory"
++                label: Tr.tr("CPU")
++                temp: root.s.cpuTemp
++            }
++
++            TempCard {
++                icon: "developer_board"
++                label: Tr.tr("GPU")
++                temp: root.s.gpuTemp
++                idleText: Tr.tr("Sleeping")
++            }
++
++            TempCard {
++                icon: "hard_drive"
++                label: Tr.tr("SSD")
++                temp: root.s.ssdTemp
++            }
++        }
++
++        StyledRect {
++            Layout.fillWidth: true
++            implicitHeight: controls.implicitHeight + Tokens.padding.large * 2
++            radius: Tokens.rounding.extraLarge
++            color: Colours.tPalette.m3surfaceContainer
++
++            ColumnLayout {
++                id: controls
++
++                anchors.fill: parent
++                anchors.margins: Tokens.padding.large
++                spacing: Tokens.spacing.medium
++
++                RowLayout {
++                    spacing: Tokens.spacing.medium
++
++                    StyledText {
++                        Layout.preferredWidth: 130
++                        text: Tr.tr("Fan mode")
++                        font: Tokens.font.title.small
++                    }
++
++                    Choice {
++                        icon: "auto_mode"
++                        text: Tr.tr("Auto")
++                        checked: root.s.mode === "auto"
++                        enabled: root.s.writable
++                        onClicked: root.setMode("auto")
++                    }
++
++                    Choice {
++                        icon: "mode_fan"
++                        text: Tr.tr("Max")
++                        checked: root.s.mode === "max"
++                        enabled: root.s.writable
++                        onClicked: root.setMode("max")
++                    }
++
++                    Item {
++                        Layout.fillWidth: true
++                    }
++                }
++
++                RowLayout {
++                    spacing: Tokens.spacing.medium
++
++                    StyledText {
++                        Layout.preferredWidth: 130
++                        text: Tr.tr("Power profile")
++                        font: Tokens.font.title.small
++                    }
++
++                    Choice {
++                        icon: "energy_savings_leaf"
++                        text: Tr.tr("Quiet")
++                        checked: PowerProfiles.profile === PowerProfile.PowerSaver
++                        onClicked: PowerProfiles.profile = PowerProfile.PowerSaver
++                    }
++
++                    Choice {
++                        icon: "balance"
++                        text: Tr.tr("Balanced")
++                        checked: PowerProfiles.profile === PowerProfile.Balanced
++                        onClicked: PowerProfiles.profile = PowerProfile.Balanced
++                    }
++
++                    Choice {
++                        icon: "bolt"
++                        text: Tr.tr("Performance")
++                        checked: PowerProfiles.profile === PowerProfile.Performance
++                        onClicked: PowerProfiles.profile = PowerProfile.Performance
++                    }
++
++                    Item {
++                        Layout.fillWidth: true
++                    }
++                }
++
++                StyledText {
++                    Layout.fillWidth: true
++                    wrapMode: Text.WordWrap
++                    text: Tr.tr("HP firmware runs the fan curve; Linux can pick Auto or Max (full speed, loud). The power profile changes how hard the CPU/GPU and fans work. Plugging in switches to Performance automatically.")
++                    font: Tokens.font.body.small
++                    color: Colours.palette.m3onSurfaceVariant
++                }
++            }
++        }
++    }
++
++    component Choice: IconTextButton {
++        type: ButtonBase.Tonal
++        isToggle: false
++        Component.onCompleted: internalChecked = checked
++        verticalPadding: Tokens.padding.small
++        horizontalPadding: Tokens.padding.large
++    }
++
++    component FanCard: StyledRect {
++        id: card
++
++        required property string label
++        required property int rpm
++        required property color accent
++
++        Layout.fillWidth: true
++        implicitHeight: fanRow.implicitHeight + Tokens.padding.large * 2
++        radius: Tokens.rounding.extraLarge
++        color: Colours.tPalette.m3surfaceContainer
++
++        RowLayout {
++            id: fanRow
++
++            anchors.fill: parent
++            anchors.margins: Tokens.padding.large
++            spacing: Tokens.spacing.large
++
++            MaterialIcon {
++                id: fanIcon
++
++                text: "mode_fan"
++                color: card.accent
++                fontStyle: Tokens.font.icon.builders.extraLarge.scale(1.6).build()
++
++                RotationAnimation on rotation {
++                    running: card.rpm > 0 && root.visible
++                    loops: Animation.Infinite
++                    from: 0
++                    to: 360
++                    duration: Math.max(300, 1500000 / Math.max(card.rpm, 1))
++                }
++            }
++
++            ColumnLayout {
++                Layout.fillWidth: true
++                spacing: Tokens.spacing.extraSmall
++
++                StyledText {
++                    text: card.label
++                    font: Tokens.font.body.small
++                    color: Colours.palette.m3onSurfaceVariant
++                }
++
++                StyledText {
++                    text: card.rpm > 0 ? `${card.rpm.toLocaleString(Qt.locale(), "f", 0)} RPM` : Tr.tr("Stopped")
++                    font: Tokens.font.body.builders.large.size(24).weight(Font.DemiBold).build()
++                    color: Colours.palette.m3onSurface
++                }
++
++                StyledRect {
++                    Layout.fillWidth: true
++                    implicitHeight: 6
++                    radius: 3
++                    color: Colours.palette.m3surfaceContainerHighest
++
++                    StyledRect {
++                        width: parent.width * Math.min(1, card.rpm / root.maxRpm)
++                        height: parent.height
++                        radius: 3
++                        color: card.accent
++
++                        Behavior on width {
++                            Anim {}
++                        }
++                    }
++                }
++            }
++        }
++    }
++
++    component TempCard: StyledRect {
++        id: tcard
++
++        required property string icon
++        required property string label
++        required property int temp
++        property string idleText: "--"
++
++        Layout.fillWidth: true
++        implicitHeight: tempRow.implicitHeight + Tokens.padding.medium * 2
++        radius: Tokens.rounding.large
++        color: Colours.tPalette.m3surfaceContainer
++
++        RowLayout {
++            id: tempRow
++
++            anchors.fill: parent
++            anchors.margins: Tokens.padding.medium
++            anchors.leftMargin: Tokens.padding.large
++            spacing: Tokens.spacing.medium
++
++            MaterialIcon {
++                text: tcard.icon
++                color: tcard.temp > 0 ? root.tempColour(tcard.temp) : Colours.palette.m3onSurfaceVariant
++                fontStyle: Tokens.font.icon.medium
++            }
++
++            StyledText {
++                Layout.fillWidth: true
++                text: tcard.label
++                color: Colours.palette.m3onSurfaceVariant
++            }
++
++            StyledText {
++                text: tcard.temp > 0 ? `${tcard.temp}°C` : tcard.idleText
++                font: Tokens.font.title.medium
++                color: tcard.temp > 0 ? root.tempColour(tcard.temp) : Colours.palette.m3onSurfaceVariant
++            }
++        }
++    }
++}
 diff --git a/modules/utilities/cards/Toggles.qml b/modules/utilities/cards/Toggles.qml
 index 6cf1669c..a9d7a09b 100644
 --- a/modules/utilities/cards/Toggles.qml

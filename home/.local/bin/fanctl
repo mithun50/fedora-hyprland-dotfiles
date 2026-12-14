@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+# fanctl - laptop fans and temperatures (HP Victus/Omen via hp-wmi).
+#   fanctl                     status
+#   fanctl json                status as JSON (used by the Caelestia Cooling tab)
+#   fanctl mode auto|max       fan mode: firmware curve, or full speed
+#   fanctl profile power-saver|balanced|performance
+# HP firmware owns the fan curve: Linux can only pick Auto or Max. The power profile
+# changes how aggressive the firmware curve is (and CPU/GPU power limits).
+set -uo pipefail
+
+hw() {  # hwmon dir by driver name
+  local d; for d in /sys/class/hwmon/hwmon*; do [[ "$(cat "$d/name" 2>/dev/null)" == "$1" ]] && { echo "$d"; return; }; done
+}
+HP="$(hw hp)"; CT="$(hw coretemp)"; NV="$(hw nvme)"
+r() { cat "$1" 2>/dev/null || echo 0; }
+
+cpu_temp() { local f; for f in "$CT"/temp*_label; do [[ "$(cat "$f")" == "Package id 0" ]] && { echo $(( $(r "${f%_label}_input") / 1000 )); return; }; done; echo 0; }
+gpu_temp() {
+  # Don't wake the RTX just to read a temperature: only ask nvidia-smi if it's already awake
+  local st; st="$(cat /sys/bus/pci/devices/0000:01:00.0/power/runtime_status 2>/dev/null)"
+  if [[ $st == active ]] && command -v nvidia-smi >/dev/null; then
+    nvidia-smi --query-gpu=temperature.gpu --format=csv,noheader,nounits 2>/dev/null | head -1 | cut -d. -f1
+  else echo 0; fi
+}
+mode() { case "$(r "$HP/pwm1_enable")" in 0) echo max ;; 2) echo auto ;; *) echo "unknown" ;; esac; }
+PP=(org.freedesktop.UPower.PowerProfiles /org/freedesktop/UPower/PowerProfiles org.freedesktop.UPower.PowerProfiles ActiveProfile)
+profile() { busctl --system get-property "${PP[@]}" 2>/dev/null | sed 's/^s "\(.*\)"$/\1/'; }
+
+json() {
+  printf '{"available":%s,"fan1":%s,"fan2":%s,"mode":"%s","writable":%s,"cpuTemp":%s,"gpuTemp":%s,"ssdTemp":%s,"profile":"%s"}\n' \
+    "$([[ -n $HP ]] && echo true || echo false)" "$(r "$HP/fan1_input")" "$(r "$HP/fan2_input")" "$(mode)" \
+    "$([[ -w $HP/pwm1_enable ]] && echo true || echo false)" "$(cpu_temp)" "$(gpu_temp || echo 0)" \
+    "$(( $(r "$NV/temp1_input") / 1000 ))" "$(profile)"
+}
+
+case "${1:-status}" in
+  json) json ;;
+  status)
+    [[ -n $HP ]] || { echo "No hp-wmi fan sensors found"; exit 1; }
+    printf 'CPU fan  %5s RPM\nGPU fan  %5s RPM\nMode     %s\nProfile  %s\nCPU %s°C  GPU %s°C  SSD %s°C\n' \
+      "$(r "$HP/fan1_input")" "$(r "$HP/fan2_input")" "$(mode)" "$(profile)" "$(cpu_temp)" "$(gpu_temp)" "$(( $(r "$NV/temp1_input") / 1000 ))" ;;
+  mode)
+    case "${2:-}" in auto) v=2 ;; max) v=0 ;; *) echo "fanctl mode auto|max" >&2; exit 1 ;; esac
+    if [[ -w $HP/pwm1_enable ]]; then echo "$v" > "$HP/pwm1_enable"
+    else echo "$v" | sudo tee "$HP/pwm1_enable" >/dev/null; fi
+    echo "Fan mode: $2" ;;
+  profile)
+    [[ -n ${2:-} ]] || { echo "fanctl profile power-saver|balanced|performance" >&2; exit 1; }
+    busctl --system set-property "${PP[@]}" s "$2" && echo "Profile: $2" ;;
+  -h|--help|help) sed -n '2,8p' "$0" | sed 's/^# \{0,1\}//' ;;
+  *) echo "unknown: $1 (try: fanctl help)" >&2; exit 1 ;;
+esac

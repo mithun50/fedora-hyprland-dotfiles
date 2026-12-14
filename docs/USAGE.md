@@ -100,6 +100,18 @@ journalctl -t power-profile-auto -n 5      # recent automatic switches
 ```
 A manual change from Caelestia's toggle holds until the next plug/unplug.
 
+## Cooling / fans
+
+Open the dashboard (top drawer) → **Cooling** tab: fan RPM, temperatures, **Auto / Max** fan mode and **Quiet / Balanced / Performance** profile.
+
+```bash
+fanctl                      # fan speeds, mode, profile, temps
+fanctl mode max             # full speed (loud), e.g. for gaming or long builds
+fanctl mode auto            # back to the firmware curve
+fanctl profile balanced     # power-saver | balanced | performance
+```
+Max mode lasts until you switch back or reboot. HP doesn't expose a custom fan curve to Linux on this model, only Auto or Max.
+
 ## Memory
 
 ```bash

@@ -1,0 +1,3 @@
+# HP Victus/Omen (hp-wmi): let wheel users switch the fan between Auto (2) and Max (0)
+# without sudo, for `fanctl` and the Cooling tab in the Caelestia dashboard.
+ACTION=="add", SUBSYSTEM=="hwmon", ATTR{name}=="hp", RUN+="/bin/sh -c 'chgrp wheel /sys%p/pwm1_enable && chmod g+w /sys%p/pwm1_enable'"

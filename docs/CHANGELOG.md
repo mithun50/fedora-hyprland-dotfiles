@@ -10,6 +10,8 @@
 - Shell: no polling for wallpaper rotation (file watch); hotspot status every 15 s when off / 5 s when sharing (was 4 s)
 
 ### Added
+- **Cooling tab** in the Caelestia dashboard: CPU/GPU fan RPM (animated), CPU/GPU/SSD temperatures, fan mode Auto/Max, power profile Quiet/Balanced/Performance. Polls only while visible
+- `fanctl` CLI and `99-hp-fan-control.rules` (wheel can set `pwm1_enable` without sudo)
 - **Appearance** quick toggle (opens the app)
 - **Appearance app** (`look-panel`, GTK4/libadwaita, `SUPER+SHIFT+A`): wallpaper thumbnail grid with folders/search/add images, theme cards with colour swatches, dark mode, colour style, rotation interval, per-app theme-sync switches, shell transparency
 - **Wallpapers**: `wallpapers-import` collects KDE, GNOME (light/dark) and Fedora 40–45 wallpapers (85) into `~/Pictures/Wallpapers/{KDE,GNOME,Fedora}`, converting JPEG XL/SVG

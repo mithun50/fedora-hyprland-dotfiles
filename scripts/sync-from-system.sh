@@ -23,7 +23,7 @@ cp "$HOME/.config/fish/functions/"*.fish "$H/.config/fish/functions/"
 for f in "$HOME/.config/autostart/"*.desktop; do
   grep -qx 'Hidden=true' "$f" && install -m644 "$f" "$H/.config/autostart/"
 done
-for b in nvidia-run hotspot router-panel look-panel theme theme-sync wallpapers-import; do cp "$HOME/.local/bin/$b" "$H/.local/bin/"; done
+for b in nvidia-run hotspot router-panel look-panel theme theme-sync wallpapers-import fanctl; do cp "$HOME/.local/bin/$b" "$H/.local/bin/"; done
 mkdir -p "$H/.config/systemd/user"
 cp "$HOME/.config/systemd/user/wallpaper-rotate."{service,timer} "$H/.config/systemd/user/"
 cp "$HOME/.config/caelestia/cli.json" "$H/.config/caelestia/"
@@ -49,6 +49,7 @@ sys_files=(
   /etc/NetworkManager/conf.d/50-hotspot-ap0.conf
   /usr/local/libexec/sharing-firewall
   /etc/modprobe.d/rtw89.conf
+  /etc/udev/rules.d/99-hp-fan-control.rules
   /etc/NetworkManager/conf.d/20-wifi-powersave-off.conf
   /etc/NetworkManager/dispatcher.d/50-hotspot-follow
   /etc/systemd/system/sharing-firewall.service
