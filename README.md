@@ -34,6 +34,10 @@ Personal overrides live in `~/.config/caelestia/` and survive updates to the Cae
 - `shell.json`: idle timeouts, lock wallpaper, launcher actions (Router/Hotspot added, Sleep removed because suspend is broken on this laptop)
 - `user-config.fish`: shell aliases, fzf
 
+fish doesn't read `~/.bashrc`, so `~/.config/fish/conf.d/local-bin.fish` adds `~/.local/bin` and `~/bin` to fish's PATH. That's where `claude` and other user-installed tools live.
+
+Wallpapers: Caelestia doesn't ship any. The shell lists whatever is in `~/Pictures/Wallpapers` (`paths.wallpaperDir` in `shell.json`). The `wallpapers` step fills that folder from the KDE Plasma wallpaper package, so drop your own images there to see them in `>wallpaper`.
+
 ### NVIDIA (hybrid)
 - RPM Fusion `akmod-nvidia`, built for every installed kernel (`akmods --force` + `dracut`)
 - The Intel iGPU drives the panel to save battery. Run apps on the RTX with `nvidia-run <app>` (PRIME offload)
