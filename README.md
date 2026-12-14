@@ -48,7 +48,7 @@ Wallpapers: Caelestia doesn't ship any. The shell lists whatever is in `~/Pictur
 - **85 wallpapers** in `~/Pictures/Wallpapers/{KDE,GNOME,Fedora}`: KDE Plasma, GNOME (light + dark) and Fedora 40–45 artwork, all freely licensed Fedora packages. `wallpapers-import` converts JPEG XL / SVG and caps images at 2560 px. Drop your own images in any folder.
 - **Dynamic colours**: the `dynamic` scheme recolours everything from the wallpaper. Or pick a fixed theme: Catppuccin, Tokyo Night, Gruvbox, Nord, Rosé Pine, Dracula, Everforest, One Dark, Solarized…
 - **Everything follows the theme**: Caelestia shell, Hyprland borders, GTK (adw-gtk3), terminals, btop, plus Qt/KDE apps (qt6ct palette + `kdeglobals`) and VS Code (`workbench.colorCustomizations`) through **`theme-sync`**, Caelestia's theme `postHook` (`cli.json`). Papirus icons switch light/dark.
-- **Controls**: quick toggles **Dark mode**, **Next wallpaper**, **Auto wallpaper** (rotation every 30 min). `SUPER+SHIFT+W` next wallpaper, `SUPER+ALT+W` light/dark, launcher `>wallpaper` (picker), `>scheme`, `>dynamic colours`, `>auto wallpaper`.
+- **Controls**: quick toggles **Dark mode**, **Next wallpaper**, **Auto wallpaper** (rotation every 30 min), **Appearance** (opens the app). `SUPER+SHIFT+W` next wallpaper, `SUPER+ALT+W` light/dark, launcher `>wallpaper` (picker), `>scheme`, `>dynamic colours`, `>auto wallpaper`.
 - CLI: `theme` (`theme mode toggle`, `theme scheme catppuccin mocha`, `theme wall next GNOME`, `theme rotate on 15`, `theme status`).
 
 ### NVIDIA (hybrid)
@@ -62,6 +62,7 @@ Wallpapers: Caelestia doesn't ship any. The shell lists whatever is in `~/Pictur
 - Kernel tuning for zram (`/etc/sysctl.d/99-zram-perf.conf`): `swappiness=180`, `page-cluster=0`, adjusted watermarks
 - **MGLRU thrashing protection** (`min_ttl_ms=1000`) keeps the desktop responsive when memory is low
 - Firefox policy: unload tabs when memory is low, load tabs only when clicked, no process prelaunch, GPU video decoding, Google as the default search engine
+- kitty doesn't run a config-watcher per window (`auto_reload_config -1`; reload with `Ctrl+Shift+F5`). The shell's quick toggles watch state files instead of polling
 - Unneeded services turned off (abrt, ModemManager, stratisd, rsyslog, gssproxy, KDE push daemon). cups, pcscd, avahi and Docker now start only when needed (socket activation)
 
 ### Power and performance

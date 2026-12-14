@@ -146,10 +146,10 @@ index 00000000..c9c5de66
 +    }
 +}
 diff --git a/modules/utilities/cards/Toggles.qml b/modules/utilities/cards/Toggles.qml
-index 6cf1669c..8587dae0 100644
+index 6cf1669c..a9d7a09b 100644
 --- a/modules/utilities/cards/Toggles.qml
 +++ b/modules/utilities/cards/Toggles.qml
-@@ -109,6 +109,40 @@ StyledRect {
+@@ -109,6 +109,53 @@ StyledRect {
                          }
                      }
                  }
@@ -175,6 +175,7 @@ index 6cf1669c..8587dae0 100644
 +                    delegate: Toggle {
 +                        icon: "autorenew"
 +                        checked: Look.rotating
++                        enabled: !Look.busy
 +                        onClicked: Look.toggleRotate()
 +                    }
 +                }
@@ -187,15 +188,27 @@ index 6cf1669c..8587dae0 100644
 +                        onClicked: Look.nextWallpaper()
 +                    }
 +                }
++                DelegateChoice {
++                    roleValue: "appearance"
++                    delegate: Toggle {
++                        icon: "palette"
++                        isToggle: false
++                        inactiveOnColour: Colours.palette.m3onSurfaceVariant
++                        onClicked: {
++                            root.screenState.utilities = false;
++                            Look.openAppearance();
++                        }
++                    }
++                }
                  DelegateChoice {
                      roleValue: "settings"
                      delegate: Toggle {
 diff --git a/services/Hotspot.qml b/services/Hotspot.qml
 new file mode 100644
-index 00000000..1a7954ce
+index 00000000..77bc46ee
 --- /dev/null
 +++ b/services/Hotspot.qml
-@@ -0,0 +1,83 @@
+@@ -0,0 +1,84 @@
 +pragma Singleton
 +
 +import QtQuick
@@ -271,8 +284,9 @@ index 00000000..1a7954ce
 +        onExited: root.refresh()
 +    }
 +
++    // Poll slowly while off; faster while sharing (connected-device count)
 +    Timer {
-+        interval: 4000
++        interval: root.sharing ? 5000 : 15000
 +        running: true
 +        repeat: true
 +        triggeredOnStart: true
@@ -281,10 +295,10 @@ index 00000000..1a7954ce
 +}
 diff --git a/services/Look.qml b/services/Look.qml
 new file mode 100644
-index 00000000..76269c3d
+index 00000000..740f22cf
 --- /dev/null
 +++ b/services/Look.qml
-@@ -0,0 +1,45 @@
+@@ -0,0 +1,60 @@
 +pragma Singleton
 +
 +import QtQuick
@@ -292,41 +306,56 @@ index 00000000..76269c3d
 +import Quickshell.Io
 +
 +// Wallpaper rotation state + actions, via the `theme` CLI (fedora-hyprland-dotfiles).
++// State comes from ~/.local/state/caelestia/rotate ("on"/"off"), which `theme rotate`
++// writes; it is watched, so there's no polling and the toggle can't drift out of sync.
 +Singleton {
 +    id: root
 +
 +    property bool rotating: false
++    readonly property bool busy: setProc.running
++
++    function setRotate(on: bool): void {
++        if (setProc.running)
++            return;
++        root.rotating = on; // show the new state right away
++        setProc.command = ["theme", "rotate", on ? "on" : "off"]; // explicit, never "toggle"
++        setProc.running = true;
++    }
 +
 +    function toggleRotate(): void {
-+        root.rotating = !root.rotating; // optimistic
-+        Quickshell.execDetached(["theme", "rotate", "toggle"]);
-+        refreshTimer.restart();
++        setRotate(!rotating);
 +    }
 +
 +    function nextWallpaper(): void {
 +        Quickshell.execDetached(["theme", "wall", "next"]);
 +    }
 +
-+    Process {
-+        id: statusProc
-+
-+        command: ["theme", "rotate", "status"]
-+        stdout: StdioCollector {
-+            onStreamFinished: root.rotating = text.trim().startsWith("on")
-+        }
++    function openAppearance(): void {
++        Quickshell.execDetached(["look-panel"]);
 +    }
 +
-+    Timer {
-+        id: refreshTimer
++    Process {
++        id: setProc
 +
-+        interval: 10000
++        onExited: stateFile.reload()
++    }
++
++    // Writes the state file once at startup in case it doesn't exist yet
++    Process {
 +        running: true
-+        repeat: true
-+        triggeredOnStart: true
-+        onTriggered: {
-+            interval = 10000;
-+            if (!statusProc.running)
-+                statusProc.running = true;
++        command: ["theme", "rotate", "status"]
++    }
++
++    FileView {
++        id: stateFile
++
++        path: `${Quickshell.env("HOME")}/.local/state/caelestia/rotate`
++        watchChanges: true
++        printErrors: false
++        onFileChanged: reload()
++        onLoaded: {
++            if (!setProc.running)
++                root.rotating = text().trim() === "on";
 +        }
 +    }
 +}

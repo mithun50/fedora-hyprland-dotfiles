@@ -319,6 +319,10 @@
                 "enabled": true
             },
             {
+                "id": "appearance",
+                "enabled": true
+            },
+            {
                 "id": "dnd",
                 "enabled": true
             },

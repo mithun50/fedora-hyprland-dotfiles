@@ -13,6 +13,8 @@
 set -uo pipefail
 W="$HOME/Pictures/Wallpapers"
 TIMER=wallpaper-rotate.timer
+ROT_STATE="$HOME/.local/state/caelestia/rotate"   # "on"/"off", watched by the shell's quick toggle
+rot_state() { mkdir -p "$(dirname "$ROT_STATE")"; printf '%s\n' "$1" > "$ROT_STATE"; }
 DROPIN="$HOME/.config/systemd/user/$TIMER.d/interval.conf"
 
 notify() {
@@ -47,16 +49,19 @@ rotate() {
       systemctl --user daemon-reload
       systemctl --user enable --now "$TIMER" >/dev/null 2>&1
       systemctl --user restart "$TIMER"
+      rot_state on
       notify "Wallpaper rotation" "On, every $min min" "autorenew" ;;
     off)
       systemctl --user disable --now "$TIMER" >/dev/null 2>&1
+      rot_state off
       notify "Wallpaper rotation" "Off" "autorenew" ;;
     toggle)
       if systemctl --user is-active -q "$TIMER"; then rotate off; else rotate on; fi ;;
     status)
       if systemctl --user is-active -q "$TIMER"; then
+        [[ "$(cat "$ROT_STATE" 2>/dev/null)" == on ]] || rot_state on
         echo "on (every $(sed -n 's/^OnUnitActiveSec=\(.\+\)/\1/p' "$DROPIN" | tail -1 2>/dev/null || echo 30min))"
-      else echo off; fi ;;
+      else [[ "$(cat "$ROT_STATE" 2>/dev/null)" == off ]] || rot_state off; echo off; fi ;;
     *) echo "theme rotate on [minutes]|off|toggle|status" >&2; exit 1 ;;
   esac
 }
