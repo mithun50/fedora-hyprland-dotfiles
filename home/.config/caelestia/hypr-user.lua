@@ -3,8 +3,9 @@
 -- Qt theme: Caelestia's default "qtengine" isn't packaged on Fedora
 hl.env("QT_QPA_PLATFORMTHEME", "qt6ct")
 
--- NVIDIA hybrid laptop (Intel iGPU drives the panel, RTX 4050 renders on demand).
--- Keep Hyprland on the Intel GPU for battery life; run games/apps on NVIDIA with `nvidia-run <app>`.
+-- Lenovo, Ryzen 5 7235HS (no iGPU): the RTX 3050 drives the panel directly.
+hl.env("LIBVA_DRIVER_NAME", "nvidia")
+hl.env("__GLX_VENDOR_LIBRARY_NAME", "nvidia")
 hl.env("NVD_BACKEND", "direct")
 hl.env("ELECTRON_OZONE_PLATFORM_HINT", "auto")
 
@@ -13,18 +14,14 @@ hl.config({
     render = { direct_scanout = 2 },
 })
 
--- Auto-login is enabled in /etc/plasmalogin.conf.d/10-autologin.conf,
--- so lock with Caelestia as soon as the shell is up after boot.
-hl.on("hyprland.start", function()
-    hl.exec_cmd("sh -c 'for i in $(seq 60); do caelestia shell lock lock 2>/dev/null && break; sleep 0.25; done'")
-end)
+-- (No auto-login / lock-at-start on this machine: the disk isn't encrypted, so you log in normally.)
 
--- Windows-style 125% scaling for the 15.6" 1080p laptop panel (everything 25% bigger)
+-- 150% scaling, same as this machine's previous setup
 hl.monitor({
     output   = "eDP-1",
     mode     = "1920x1080@144",
     position = "0x0",
-    scale    = 1.25,
+    scale    = 1.5,
 })
 -- Crisp XWayland apps at fractional scale
 hl.config({ xwayland = { force_zero_scaling = true } })

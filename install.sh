@@ -62,7 +62,7 @@ PKGS_CAELESTIA_BUILD=(
 PKGS_SYSTEM=(
   hostapd dnsmasq qrencode iw python3-gobject gtk4 libadwaita
   tuned tuned-ppd thermald
-  ffmpeg libva-nvidia-driver intel-media-driver libva-utils vulkan-tools mesa-demos
+  ffmpeg libva-nvidia-driver libva-utils vulkan-tools mesa-demos
 )
 PKGS_SHELL=(
   fish starship eza zoxide direnv fzf lazygit bat ripgrep fd-find tldr duf ncdu btop fastfetch
@@ -95,8 +95,7 @@ step_nvidia() {
   done
   sudo systemctl enable nvidia-suspend.service nvidia-hibernate.service nvidia-resume.service nvidia-powerd.service
 
-  log "Kernel args: disable Intel Panel Self Refresh (black screen after resume)"
-  sudo grubby --update-kernel=ALL --args="i915.enable_psr=0"
+  # (HP-only i915.enable_psr=0 kernel arg dropped: this machine has no Intel GPU)
 }
 
 # ---------------------------------------------------------------------------
@@ -129,12 +128,14 @@ step_caelestia() {
 # ---------------------------------------------------------------------------
 step_system() {
   log "System config files -> /"
-  ( cd "$REPO/system" && find . -type f ) | while read -r f; do
+  # Skipped on this Lenovo (Ryzen + NVIDIA-only, MediaTek Wi-Fi, no LUKS):
+  #   rtw89 Wi-Fi fix, HP eDP lid/resume workarounds, autologin (unsafe without disk encryption)
+  local SKIP='^\./(etc/modprobe\.d/rtw89\.conf|etc/systemd/logind\.conf\.d/10-lid-lock\.conf|usr/lib/systemd/system-sleep/50-hyprland-wake-screen|etc/plasmalogin\.conf\.d/10-autologin\.conf)$'
+  ( cd "$REPO/system" && find . -type f | grep -Ev "$SKIP" ) | while read -r f; do
     dst="/${f#./}"
     mode=644; [[ -x "$REPO/system/$f" ]] && mode=755
     sudo install -Dm"$mode" "$REPO/system/$f" "$dst"
   done
-  sudo sed -i "s/@USER@/$USER/" /etc/plasmalogin.conf.d/10-autologin.conf
   sudo restorecon -R /etc /usr/local/bin /usr/lib/systemd/system-sleep >/dev/null 2>&1 || true
 
   log "Apply: sysctl, zram, udev, tmpfiles, logind"
@@ -295,7 +296,7 @@ step_wallpapers() {
 # ---------------------------------------------------------------------------
 step_git() {
   log "git identity"
-  if [[ -z "$(git config --global user.name || true)" ]]; then
+  if [[ -z "$(git config --global user.name || true)" && -t 0 ]]; then
     read -rp "git user.name: " n;  git config --global user.name "$n"
     read -rp "git user.email: " e; git config --global user.email "$e"
   fi
