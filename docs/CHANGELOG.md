@@ -10,6 +10,7 @@
 - Shell: no polling for wallpaper rotation (file watch); hotspot status every 15 s when off / 5 s when sharing (was 4 s)
 
 ### Added
+- **Intel iGPU card** in the dashboard's Performance tab (usage from RC6 residency, clock, temperature); the NVIDIA card is now labelled "NVIDIA"
 - **Cooling tab** in the Caelestia dashboard: CPU/GPU fan RPM (animated), CPU/GPU/SSD temperatures, fan mode Auto/Max, power profile Quiet/Balanced/Performance. Polls only while visible
 - `fanctl` CLI and `99-hp-fan-control.rules` (wheel can set `pwm1_enable` without sudo)
 - **Appearance** quick toggle (opens the app)

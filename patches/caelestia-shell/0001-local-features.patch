@@ -559,6 +559,144 @@ index 00000000..9602af3b
 +        }
 +    }
 +}
+diff --git a/modules/dashboard/Performance.qml b/modules/dashboard/Performance.qml
+index f87323a1..82f66ff1 100644
+--- a/modules/dashboard/Performance.qml
++++ b/modules/dashboard/Performance.qml
+@@ -64,7 +64,7 @@ Item {
+ 
+             RowLayout {
+                 spacing: Tokens.spacing.medium
+-                visible: cpuCard.active || gpuCard.active
++                visible: cpuCard.active || gpuCard.active || igpuCard.active
+ 
+                 WrappedLoader {
+                     id: cpuCard
+@@ -92,7 +92,7 @@ Item {
+ 
+                     sourceComponent: HeroCard {
+                         icon: "desktop_windows"
+-                        label: Tr.tr("GPU")
++                        label: Gpu.type === GpuType.Nvidia ? Tr.tr("NVIDIA") : Tr.tr("GPU")
+                         subLabel: Gpu.name || (Gpu.detecting ? Tr.tr("Detecting GPU...") : Tr.trCtx("None", "GPU name"))
+                         usage: Gpu.percentage
+                         temperature: Gpu.temperature
+@@ -103,6 +103,13 @@ Item {
+                         }
+                     }
+                 }
++
++                WrappedLoader {
++                    id: igpuCard
++
++                    active: Config.dashboard.performance.showGpu
++                    sourceComponent: IntelGpuCard {}
++                }
+             }
+ 
+             RowLayout {
+diff --git a/modules/dashboard/performance/IntelGpuCard.qml b/modules/dashboard/performance/IntelGpuCard.qml
+new file mode 100644
+index 00000000..30b30d34
+--- /dev/null
++++ b/modules/dashboard/performance/IntelGpuCard.qml
+@@ -0,0 +1,96 @@
++import QtQuick
++import Quickshell
++import Quickshell.Io
++import Caelestia.Config
++import Caelestia.I18n
++import Caelestia.Services
++import qs.components
++import qs.services
++
++// Intel integrated GPU (i915) card for the Performance tab (fedora-hyprland-dotfiles).
++// Caelestia shows one GPU and its generic probe needs gpu_busy_percent (AMD only), so the
++// iGPU never appeared. Usage = time NOT spent in RC6 (idle power state), read from sysfs:
++// no root, no extra processes after start-up, and only while this card is on screen.
++HeroCard {
++    id: root
++
++    property string gt: ""      // /sys/.../drm/cardN/gt/gt0
++    property string card: ""    // /sys/.../drm/cardN
++    property real lastRc6: -1
++    property real lastTime: 0
++    property real busy: NaN
++    property int actFreq: 0
++    property int maxFreq: 0
++
++    icon: "developer_board"
++    label: Tr.tr("Intel")
++    subLabel: actFreq > 0 ? Tr.tr("UHD Graphics · %1 / %2 MHz").arg(actFreq).arg(maxFreq) : Tr.tr("UHD Graphics")
++    usage: busy
++    temperature: Cpu.temperature // same die as the CPU
++    accent: Colours.palette.m3tertiary
++
++    ServiceRef {
++        service: Cpu
++    }
++
++    // Find the i915 card once (cardN numbering can change between boots)
++    Process {
++        running: true
++        command: ["sh", "-c", "for c in /sys/class/drm/card[0-9]*; do [ -d \"$c/gt/gt0\" ] && { echo \"$c\"; break; }; done"]
++        stdout: StdioCollector {
++            onStreamFinished: {
++                const c = text.trim();
++                if (c) {
++                    root.card = c;
++                    root.gt = `${c}/gt/gt0`;
++                }
++            }
++        }
++    }
++
++    FileView {
++        id: rc6
++
++        path: root.gt ? `${root.gt}/rc6_residency_ms` : ""
++        blockLoading: true
++        printErrors: false
++    }
++
++    FileView {
++        id: act
++
++        path: root.card ? `${root.card}/gt_act_freq_mhz` : ""
++        blockLoading: true
++        printErrors: false
++    }
++
++    FileView {
++        id: max
++
++        path: root.card ? `${root.card}/gt_RP0_freq_mhz` : ""
++        blockLoading: true
++        printErrors: false
++    }
++
++    Timer {
++        interval: 1500
++        running: root.gt !== "" && root.visible
++        repeat: true
++        triggeredOnStart: true
++        onTriggered: {
++            rc6.reload();
++            act.reload();
++            max.reload();
++            const now = Date.now();
++            const r = parseFloat(rc6.text());
++            if (!isNaN(r) && root.lastRc6 >= 0 && now > root.lastTime) {
++                const idle = (r - root.lastRc6) / (now - root.lastTime);
++                root.busy = Math.max(0, Math.min(1, 1 - idle));
++            }
++            root.lastRc6 = r;
++            root.lastTime = now;
++            root.actFreq = parseInt(act.text()) || 0;
++            root.maxFreq = parseInt(max.text()) || 0;
++        }
++    }
++}
 diff --git a/modules/utilities/cards/Toggles.qml b/modules/utilities/cards/Toggles.qml
 index 6cf1669c..a9d7a09b 100644
 --- a/modules/utilities/cards/Toggles.qml

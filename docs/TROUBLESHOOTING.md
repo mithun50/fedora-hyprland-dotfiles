@@ -175,3 +175,9 @@ What the logs showed and what was done:
 
 Check quickly: `nmcli dev wifi list --rescan yes` (empty = nothing visible or the radio is busy), `journalctl -t hotspot`, `journalctl -k | grep rtw89`.
 
+## 15. The RTX 4050 never sleeps (battery)
+
+`cat /sys/bus/pci/devices/0000:01:00.0/power/runtime_status` shows `active` even when nothing runs on the RTX. Runtime power management is set up right (`power/control = auto`, `DynamicPowerManagement = 3`), but Hyprland, Xwayland, the Caelestia shell and hyprpolkitagent all hold the NVIDIA device open (`sudo fuser -v /dev/nvidia* /dev/dri/card0`), so it can't drop into D3cold.
+
+The usual fix is to give Hyprland only the Intel GPU (`AQ_DRM_DEVICES`) and force Mesa EGL for desktop apps. **But on this laptop the HDMI port is wired to the NVIDIA GPU** (`card0-HDMI-A-1`), so Intel-only Hyprland would make external monitors stop working. Not applied. A possible middle ground is a "battery mode" that drops the NVIDIA GPU from Hyprland only while no HDMI monitor is plugged in.
+

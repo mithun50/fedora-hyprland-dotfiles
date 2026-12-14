@@ -93,6 +93,9 @@ So any of these works: phone USB tethering → hotspot, Wi-Fi → Ethernet port,
 - **All Bluetooth speakers** output (PipeWire combine-stream) plays to every connected Bluetooth headset or speaker at the same time. Pick it in the volume menu or `pavucontrol`
 - BlueZ `FastConnectable` (quicker reconnects) and `Experimental` (battery levels) enabled
 
+### Performance tab: both GPUs
+Caelestia shows only one GPU, and its generic probe reads `gpu_busy_percent` (AMD only), so the Intel iGPU never appeared. The patch adds an **Intel** card next to CPU and **NVIDIA**: usage = time the iGPU is *not* in its RC6 idle state (`gt/gt0/rc6_residency_ms`), live clock (`gt_act_freq_mhz` / `gt_RP0_freq_mhz`) and the CPU package temperature (same die). Reads sysfs only while the tab is open; no root.
+
 ### Cooling (fans)
 **Dashboard → Cooling tab** (open the top drawer, next to Performance):
 - Live **CPU / GPU fan speed** (spinning icons, RPM bars), **CPU / GPU / SSD temperatures** (colour turns amber at 70 °C and red at 85 °C; GPU shows *Sleeping* when the RTX is powered off)
@@ -159,7 +162,8 @@ Full list: `~/.config/hypr/hyprland/keybinds.lua` and `~/.config/hypr/variables.
 install.sh                       end-to-end installer (steps above)
 scripts/install-caelestia.sh     builds libcava, m3shapes, caelestia-shell, caelestia-cli
 scripts/sync-from-system.sh      copies live configs from this machine back into the repo
-patches/caelestia-shell/         Caelestia patch: hotspot + theme quick toggles, hotspot bar icon + popout, Cooling tab
+patches/caelestia-shell/         Caelestia patch: hotspot + theme quick toggles, hotspot bar icon + popout,
+                                 Cooling tab, Intel iGPU card in Performance
 home/                            copied into ~   (hypr, caelestia, fish, kitty, autostart blockers, nvidia-run,
                                                   hotspot CLI, PipeWire Bluetooth combine)
 system/                          copied into /   (zram, sysctl, logind, autologin, firefox policy,
