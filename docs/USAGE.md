@@ -17,6 +17,13 @@ Day-to-day reference for this setup.
 
 ### Themes & wallpapers
 
+**Easiest: the Appearance app**, `SUPER+SHIFT+A` (or launcher → **Appearance**). `look-panel themes` / `look-panel settings` opens it on that tab.
+- *Wallpapers* tab: click a thumbnail to set it; filter by folder or search; **Add images…** copies your own pictures into `~/Pictures/Wallpapers/Custom`
+- *Themes* tab: click a card. **Dynamic** follows the wallpaper; the rest are fixed themes. Dark mode switch and colour style at the top
+- *Settings* tab: auto-change wallpaper (and how often), which apps follow the theme, shell transparency
+
+Everything below also works from keys / terminal:
+
 | Want to… | Do |
 |---|---|
 | Next wallpaper | `SUPER+SHIFT+W`, the **Next wallpaper** quick toggle, or `theme wall next` (`theme wall next GNOME` for one folder) |

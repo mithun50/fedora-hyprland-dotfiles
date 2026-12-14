@@ -1,0 +1,580 @@
+#!/usr/bin/env python3
+"""Appearance: pick wallpapers and themes for the Caelestia desktop. GTK4 + libadwaita.
+
+Wallpapers tab : thumbnail grid of ~/Pictures/Wallpapers (folders, search), click to set
+Themes tab     : dark mode, Dynamic (from wallpaper) or any scheme/flavour, colour style
+Settings tab   : auto wallpaper rotation, which apps follow the theme, shell transparency
+
+Uses the `theme` / `caelestia` CLIs underneath; everything also works from the terminal.
+"""
+import hashlib
+import json
+import os
+import shutil
+import subprocess
+import sys
+import threading
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+import gi
+
+gi.require_version("Gtk", "4.0")
+gi.require_version("Adw", "1")
+gi.require_version("GdkPixbuf", "2.0")
+from gi.repository import Adw, Gdk, GdkPixbuf, Gio, GLib, Gtk  # noqa: E402
+
+APP_ID = "io.github.mithun50.Appearance"
+HOME = Path.home()
+WALLS = HOME / "Pictures/Wallpapers"
+CUSTOM = WALLS / "Custom"
+THUMBS = HOME / ".cache/look-panel/thumbs"
+SCHEME = HOME / ".local/state/caelestia/scheme.json"
+WALL_STATE = HOME / ".local/state/caelestia/wallpaper/path.txt"
+SYNC_CFG = HOME / ".config/caelestia/theme-sync.json"
+SHELL_CFG = HOME / ".config/caelestia/shell.json"
+EXTS = {".jpg", ".jpeg", ".png", ".webp"}
+ENV = dict(os.environ, PATH=f"{HOME}/.local/bin:/usr/local/bin:" + os.environ.get("PATH", ""))
+
+CSS = """
+.wall-card { border-radius: 12px; padding: 4px; }
+.wall-card picture { border-radius: 9px; }
+.wall-card.current { background: alpha(@accent_bg_color, 0.35); }
+.wall-name { font-size: 0.85em; opacity: 0.8; }
+.hero picture { border-radius: 14px; }
+.scheme-card { border-radius: 14px; padding: 10px; background: alpha(currentColor, 0.05); }
+.scheme-card.current { background: alpha(@accent_bg_color, 0.35); }
+.swatch { min-width: 26px; min-height: 26px; border-radius: 99px; }
+.swatch-bg { border-radius: 10px; padding: 8px; }
+flowboxchild { padding: 0; border-radius: 12px; }
+"""
+
+
+def run(*cmd, timeout=60):
+    try:
+        p = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, env=ENV)
+        return p.returncode, (p.stdout + p.stderr).strip()
+    except (OSError, subprocess.TimeoutExpired) as e:
+        return 1, str(e)
+
+
+def read_json(path, default):
+    try:
+        return json.loads(Path(path).read_text())
+    except (OSError, ValueError):
+        return default
+
+
+def current_wall():
+    try:
+        return WALL_STATE.read_text().strip()
+    except OSError:
+        return ""
+
+
+def current_scheme():
+    s = read_json(SCHEME, {})
+    return s.get("name", ""), s.get("flavour", ""), s.get("mode", "dark"), s.get("variant", "tonalspot")
+
+
+def pretty(name):
+    return {"rosepine": "Rosé Pine", "tokyonight": "Tokyo Night", "onedark": "One Dark",
+            "oldworld": "Old World", "darkgreen": "Dark Green", "shadotheme": "Shado"}.get(name, name.capitalize())
+
+
+def label_for(p: Path):
+    import re
+    m = re.match(r"f(\d+)-01-(day|night)$", p.stem)
+    if m:
+        return f"Fedora {m.group(1)} · {m.group(2).capitalize()}"
+    name = p.stem.replace("_", " ").replace("-", " ")
+    for suf in (" dark", " light"):
+        if name.endswith(suf):
+            return f"{name[: -len(suf)].title()} · {suf.strip().capitalize()}"
+    return name[:1].upper() + name[1:]
+
+
+def thumb_for(path: Path, w=200, h=125):
+    """Cached thumbnail that is exactly w x h (centre-cropped), so pictures don't blow up the layout."""
+    try:
+        key = hashlib.md5(f"{path}:{path.stat().st_mtime}:{w}x{h}".encode()).hexdigest()
+    except OSError:
+        return None
+    out = THUMBS / f"{key}.png"
+    if not out.exists():
+        try:
+            THUMBS.mkdir(parents=True, exist_ok=True)
+            pb = GdkPixbuf.Pixbuf.new_from_file_at_scale(str(path), w * 3, -1, True)
+            sc = max(w / pb.get_width(), h / pb.get_height())
+            pb = pb.scale_simple(max(w, round(pb.get_width() * sc)), max(h, round(pb.get_height() * sc)),
+                                 GdkPixbuf.InterpType.BILINEAR)
+            pb = pb.new_subpixbuf((pb.get_width() - w) // 2, (pb.get_height() - h) // 2, w, h)
+            pb.savev(str(out), "png", [], [])
+        except GLib.Error:
+            return None
+    return out
+
+
+# ------------------------------------------------------------ Wallpapers ---
+
+class WallpaperPage(Gtk.Box):
+    def __init__(self, win):
+        super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=12,
+                         margin_top=12, margin_bottom=12, margin_start=16, margin_end=16)
+        self.win = win
+        self.folder = "All"
+        self.cards = {}  # path -> child
+        self.pool = ThreadPoolExecutor(max_workers=4)
+
+        # hero: current wallpaper
+        hero = Gtk.Box(spacing=16, css_classes=["hero"])
+        self.hero_pic = Gtk.Picture(content_fit=Gtk.ContentFit.COVER, can_shrink=True, valign=Gtk.Align.CENTER,
+                                    width_request=360, height_request=202)
+        hero.append(self.hero_pic)
+        side = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, valign=Gtk.Align.CENTER, hexpand=True)
+        side.append(Gtk.Label(label="Current wallpaper", xalign=0, css_classes=["dim-label", "caption-heading"]))
+        self.hero_name = Gtk.Label(xalign=0, css_classes=["title-3"], ellipsize=3)
+        side.append(self.hero_name)
+        self.hero_hint = Gtk.Label(xalign=0, wrap=True, css_classes=["dim-label"])
+        side.append(self.hero_hint)
+        btns = Gtk.Box(spacing=8, margin_top=4)
+        b = Gtk.Button(label="Random", css_classes=["suggested-action", "pill"])
+        b.connect("clicked", lambda *_: self.win.bg(lambda: run("theme", "wall", "next",
+                                                                    *([] if self.folder == "All" else [self.folder])),
+                                                     lambda r: self.win.after_change()))
+        btns.append(b)
+        b = Gtk.Button(label="Add images…", css_classes=["pill"])
+        b.connect("clicked", self.on_add)
+        btns.append(b)
+        b = Gtk.Button(icon_name="folder-open-symbolic", tooltip_text="Open wallpaper folder", css_classes=["circular"])
+        b.connect("clicked", lambda *_: Gio.AppInfo.launch_default_for_uri(WALLS.as_uri(), None))
+        btns.append(b)
+        side.append(btns)
+        hero.append(side)
+        self.append(hero)
+
+        # filters
+        bar = Gtk.Box(spacing=8)
+        self.tabs = Adw.ToggleGroup(css_classes=["round"])
+        self.tabs.connect("notify::active-name", self.on_folder)
+        bar.append(self.tabs)
+        self.search = Gtk.SearchEntry(placeholder_text="Search", hexpand=True)
+        self.search.connect("search-changed", lambda *_: self.flow.invalidate_filter())
+        bar.append(self.search)
+        self.append(bar)
+
+        # grid
+        self.flow = Gtk.FlowBox(valign=Gtk.Align.START, homogeneous=True, min_children_per_line=3,
+                                max_children_per_line=6, column_spacing=6, row_spacing=6,
+                                selection_mode=Gtk.SelectionMode.NONE, activate_on_single_click=True)
+        self.flow.set_filter_func(self.filter)
+        self.flow.connect("child-activated", self.on_pick)
+        sc = Gtk.ScrolledWindow(vexpand=True, hscrollbar_policy=Gtk.PolicyType.NEVER)
+        sc.set_child(self.flow)
+        self.append(sc)
+        self.reload()
+
+    def files(self):
+        out = []
+        if WALLS.exists():
+            for p in sorted(WALLS.rglob("*")):
+                if p.suffix.lower() in EXTS and p.is_file():
+                    out.append(p)
+        return out
+
+    def reload(self):
+        while (c := self.flow.get_first_child()) is not None:
+            self.flow.remove(c)
+        self.cards.clear()
+        files = self.files()
+        folders = sorted({p.parent.relative_to(WALLS).parts[0] if p.parent != WALLS else "" for p in files} - {""})
+        # tabs
+        while (t := self.tabs.get_toggle(0)) is not None:
+            self.tabs.remove(t)
+        for name in ["All"] + folders:
+            self.tabs.add(Adw.Toggle(name=name, label=name))
+        self.tabs.set_active_name(self.folder if self.folder in folders else "All")
+
+        for p in files:
+            pic = Gtk.Picture(content_fit=Gtk.ContentFit.COVER, can_shrink=True,
+                              width_request=200, height_request=125)
+            name = Gtk.Label(label=label_for(p), css_classes=["wall-name"],
+                             ellipsize=3, max_width_chars=18)
+            box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4, css_classes=["wall-card"])
+            box.append(pic)
+            box.append(name)
+            child = Gtk.FlowBoxChild(child=box, tooltip_text=str(p.relative_to(WALLS)))
+            child.path = p
+            child.box = box
+            self.flow.append(child)
+            self.cards[str(p)] = child
+            self.pool.submit(self.load_thumb, p, pic)
+        self.mark_current()
+
+    def load_thumb(self, path, pic):
+        t = thumb_for(path)
+        if t:
+            GLib.idle_add(pic.set_filename, str(t))
+
+    def filter(self, child):
+        p = child.path
+        if self.folder != "All" and (p.parent == WALLS or p.relative_to(WALLS).parts[0] != self.folder):
+            return False
+        q = self.search.get_text().strip().lower()
+        return not q or q in p.stem.lower()
+
+    def on_folder(self, *_):
+        self.folder = self.tabs.get_active_name() or "All"
+        self.flow.invalidate_filter()
+
+    def on_pick(self, _flow, child):
+        self.win.bg(lambda: run("caelestia", "wallpaper", "-f", str(child.path)),
+                    lambda r: self.win.after_change(r))
+
+    def mark_current(self):
+        cur = current_wall()
+        for path, child in self.cards.items():
+            if path == cur:
+                child.box.add_css_class("current")
+            else:
+                child.box.remove_css_class("current")
+        if cur and os.path.exists(cur):
+            def load(c=cur):
+                t = thumb_for(Path(c), 360, 202)
+                if t:
+                    GLib.idle_add(self.hero_pic.set_filename, str(t))
+            self.pool.submit(load)
+            self.hero_name.set_label(label_for(Path(cur)))
+            try:
+                rel = str(Path(cur).relative_to(WALLS).parent)
+            except ValueError:
+                rel = str(Path(cur).parent)
+            name, _, _, _ = current_scheme()
+            self.hero_hint.set_label(f"{rel if rel != '.' else 'Wallpapers'} · "
+                                     + ("colours come from this wallpaper" if name == "dynamic"
+                                        else f"theme: {pretty(name)}"))
+
+    def on_add(self, *_):
+        dlg = Gtk.FileDialog(title="Add wallpapers")
+        f = Gtk.FileFilter(name="Images")
+        for e in EXTS:
+            f.add_suffix(e.lstrip("."))
+        store = Gio.ListStore.new(Gtk.FileFilter)
+        store.append(f)
+        dlg.set_filters(store)
+        dlg.open_multiple(self.win, None, self.on_add_done)
+
+    def on_add_done(self, dlg, res):
+        try:
+            files = dlg.open_multiple_finish(res)
+        except GLib.Error:
+            return
+        CUSTOM.mkdir(parents=True, exist_ok=True)
+        n = 0
+        for i in range(files.get_n_items()):
+            src = files.get_item(i).get_path()
+            if src:
+                shutil.copy2(src, CUSTOM / os.path.basename(src))
+                n += 1
+        self.folder = "Custom"
+        self.reload()
+        self.win.toast(f"Added {n} image{'s' if n != 1 else ''} to Custom")
+
+
+# ---------------------------------------------------------------- Themes ---
+
+class ThemePage(Gtk.ScrolledWindow):
+    def __init__(self, win):
+        super().__init__(hscrollbar_policy=Gtk.PolicyType.NEVER, vexpand=True)
+        self.win = win
+        self.cards = {}
+        page = Adw.PreferencesPage()
+        self.set_child(page)
+
+        g = Adw.PreferencesGroup(title="Mode")
+        page.add(g)
+        self.sw_dark = Adw.SwitchRow(title="Dark mode", subtitle="SUPER+ALT+W")
+        self.sw_dark.connect("notify::active", self.on_dark)
+        g.add(self.sw_dark)
+        self.variant = Adw.ComboRow(title="Colour style", subtitle="How colours are picked from the wallpaper (Dynamic only)")
+        self.variants = run("caelestia", "scheme", "list", "-v")[1].split() or ["tonalspot"]
+        self.variant.set_model(Gtk.StringList.new([v.capitalize() for v in self.variants]))
+        self.variant.connect("notify::selected", self.on_variant)
+        g.add(self.variant)
+
+        g = Adw.PreferencesGroup(title="Colours",
+                                 description="Dynamic takes its colours from the wallpaper. The others are fixed themes.")
+        page.add(g)
+        self.flow = Gtk.FlowBox(homogeneous=True, min_children_per_line=2, max_children_per_line=4,
+                                column_spacing=8, row_spacing=8, selection_mode=Gtk.SelectionMode.NONE,
+                                activate_on_single_click=True, margin_top=6)
+        self.flow.connect("child-activated", self.on_pick)
+        g.add(self.flow)
+        self._guard = False
+        self.build_cards()
+        self.sync()
+
+    def build_cards(self):
+        code, out = run("caelestia", "scheme", "list")
+        try:
+            schemes = json.loads(out) if code == 0 else {}
+        except ValueError:
+            schemes = {}
+        order = ["dynamic"] + [k for k in schemes if k != "dynamic"]
+        css = []
+        for name in order:
+            for flavour, col in schemes.get(name, {}).items():
+                if not isinstance(col, dict):
+                    continue
+                if name == "dynamic" and flavour != "default":
+                    continue
+                swatches = [col.get(k, "888888") for k in ("primary", "secondary", "tertiary", "onSurface")]
+                bg = col.get("surfaceContainer", col.get("background", "222222"))
+                for c in swatches + [bg]:
+                    css.append(f".c-{c} {{ background-color: #{c}; }}")
+                strip = Gtk.Box(spacing=6, css_classes=["swatch-bg", f"c-{bg}"], halign=Gtk.Align.FILL)
+                for c in swatches:
+                    strip.append(Gtk.Box(css_classes=["swatch", f"c-{c}"]))
+                title = "Dynamic" if name == "dynamic" else pretty(name)
+                sub = "From wallpaper" if name == "dynamic" else ("" if flavour == "default" else flavour.capitalize())
+                box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, css_classes=["scheme-card"])
+                box.append(strip)
+                lab = Gtk.Box(spacing=6)
+                lab.append(Gtk.Label(label=title, xalign=0, css_classes=["heading"]))
+                if sub:
+                    lab.append(Gtk.Label(label=sub, xalign=0, css_classes=["dim-label"]))
+                box.append(lab)
+                child = Gtk.FlowBoxChild(child=box)
+                child.scheme = (name, flavour)
+                child.box = box
+                self.flow.append(child)
+                self.cards[(name, flavour)] = child
+        prov = Gtk.CssProvider()
+        prov.load_from_string("\n".join(sorted(set(css))))
+        Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), prov,
+                                                  Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+
+    def sync(self):
+        name, flavour, mode, variant = current_scheme()
+        self._guard = True
+        self.sw_dark.set_active(mode == "dark")
+        if variant in self.variants:
+            self.variant.set_selected(self.variants.index(variant))
+        self.variant.set_sensitive(name == "dynamic")
+        self._guard = False
+        for key, child in self.cards.items():
+            on = key[0] == name and (key[1] == flavour or name == "dynamic")
+            (child.box.add_css_class if on else child.box.remove_css_class)("current")
+
+    def on_pick(self, _flow, child):
+        name, flavour = child.scheme
+        cmd = ["caelestia", "scheme", "set", "-n", name] + ([] if flavour == "default" else ["-f", flavour])
+        self.win.bg(lambda: run(*cmd), lambda r: self.win.after_change(r))
+
+    def on_dark(self, sw, _):
+        if not self._guard:
+            self.win.bg(lambda: run("theme", "mode", "dark" if sw.get_active() else "light"),
+                        lambda r: self.win.after_change(r))
+
+    def on_variant(self, row, _):
+        if not self._guard:
+            v = self.variants[row.get_selected()]
+            self.win.bg(lambda: run("caelestia", "scheme", "set", "-v", v), lambda r: self.win.after_change(r))
+
+
+# -------------------------------------------------------------- Settings ---
+
+class SettingsPage(Adw.PreferencesPage):
+    def __init__(self, win):
+        super().__init__()
+        self.win = win
+        self._guard = False
+
+        g = Adw.PreferencesGroup(title="Wallpaper rotation")
+        self.add(g)
+        self.sw_rot = Adw.SwitchRow(title="Change wallpaper automatically",
+                                    subtitle="Picks a random one from your folders")
+        self.sw_rot.connect("notify::active", self.on_rotate)
+        g.add(self.sw_rot)
+        self.spin = Adw.SpinRow.new_with_range(5, 240, 5)
+        self.spin.set_title("Every (minutes)")
+        self.spin.set_value(30)
+        self.spin.connect("notify::value", self.on_interval)
+        g.add(self.spin)
+
+        g = Adw.PreferencesGroup(title="Apps that follow the theme",
+                                 description="Shell, Hyprland, GTK apps and terminals always follow.")
+        self.add(g)
+        self.app_rows = {}
+        for key, title, sub in (("qt", "Qt apps", "qt6ct palette and Papirus icons"),
+                                ("kde", "KDE apps", "Dolphin, Kate… (kdeglobals); reopen apps to update"),
+                                ("vscode", "VS Code", "Editor colours and light/dark theme")):
+            r = Adw.SwitchRow(title=title, subtitle=sub)
+            r.connect("notify::active", self.on_app, key)
+            g.add(r)
+            self.app_rows[key] = r
+
+        g = Adw.PreferencesGroup(title="Shell")
+        self.add(g)
+        self.sw_trans = Adw.SwitchRow(title="Transparency", subtitle="See-through bar and panels")
+        self.sw_trans.connect("notify::active", self.on_trans)
+        g.add(self.sw_trans)
+
+        g = Adw.PreferencesGroup(title="Wallpaper library")
+        self.add(g)
+        row = Adw.ActionRow(title="Re-import system wallpapers", subtitle="KDE, GNOME and Fedora collections")
+        b = Gtk.Button(label="Import", valign=Gtk.Align.CENTER)
+        b.connect("clicked", lambda *_: self.win.bg(lambda: run("theme", "import", timeout=600),
+                                                      lambda r: (self.win.toast(r[1].splitlines()[-1] if r[1] else "Done"),
+                                                                 self.win.walls.reload())))
+        row.add_suffix(b)
+        g.add(row)
+        row = Adw.ActionRow(title="Clear thumbnail cache", subtitle=str(THUMBS))
+        b = Gtk.Button(label="Clear", valign=Gtk.Align.CENTER)
+        b.connect("clicked", self.on_clear)
+        row.add_suffix(b)
+        g.add(row)
+        self.sync()
+
+    def sync(self):
+        self._guard = True
+        code, out = run("theme", "rotate", "status")
+        self.sw_rot.set_active(out.startswith("on"))
+        if "every" in out:
+            try:
+                self.spin.set_value(int("".join(ch for ch in out.split("every")[1] if ch.isdigit())))
+            except ValueError:
+                pass
+        cfg = read_json(SYNC_CFG, {})
+        for k, r in self.app_rows.items():
+            r.set_active(cfg.get(k, True))
+        self.sw_trans.set_active(read_json(SHELL_CFG, {}).get("appearance", {}).get("transparency", {}).get("enabled", False))
+        self._guard = False
+
+    def on_rotate(self, sw, _):
+        if not self._guard:
+            mins = str(int(self.spin.get_value()))
+            self.win.bg(lambda: run("theme", "rotate", *(["on", mins] if sw.get_active() else ["off"])),
+                        lambda r: self.win.toast("Rotation on, every %s min" % mins if sw.get_active() else "Rotation off"))
+
+    def on_interval(self, *_):
+        if not self._guard and self.sw_rot.get_active():
+            mins = str(int(self.spin.get_value()))
+            self.win.bg(lambda: run("theme", "rotate", "on", mins), None)
+
+    def on_app(self, row, _, key):
+        if self._guard:
+            return
+        cfg = read_json(SYNC_CFG, {})
+        cfg[key] = row.get_active()
+        SYNC_CFG.parent.mkdir(parents=True, exist_ok=True)
+        SYNC_CFG.write_text(json.dumps(cfg, indent=4) + "\n")
+        if row.get_active():
+            self.win.bg(lambda: run("theme-sync"), None)
+
+    def on_trans(self, sw, _):
+        if self._guard:
+            return
+        d = read_json(SHELL_CFG, {})
+        d.setdefault("appearance", {}).setdefault("transparency", {})["enabled"] = sw.get_active()
+        tmp = SHELL_CFG.with_suffix(".json.tmp")
+        tmp.write_text(json.dumps(d, indent=4) + "\n")
+        tmp.replace(SHELL_CFG)
+
+    def on_clear(self, *_):
+        shutil.rmtree(THUMBS, ignore_errors=True)
+        self.win.walls.reload()
+        self.win.toast("Thumbnails cleared")
+
+
+# ---------------------------------------------------------------- Window ---
+
+class Appearance(Adw.ApplicationWindow):
+    def __init__(self, app):
+        super().__init__(application=app, title="Appearance", default_width=960, default_height=760)
+        prov = Gtk.CssProvider()
+        prov.load_from_string(CSS)
+        Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), prov,
+                                                  Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+        self.toasts = Adw.ToastOverlay()
+        tv = Adw.ToolbarView()
+        hb = Adw.HeaderBar()
+        self.stack = Adw.ViewStack()
+        sw = Adw.ViewSwitcher(stack=self.stack, policy=Adw.ViewSwitcherPolicy.WIDE)
+        hb.set_title_widget(sw)
+        self.spinner = Adw.Spinner(visible=False)
+        hb.pack_end(self.spinner)
+        tv.add_top_bar(hb)
+        self.walls = WallpaperPage(self)
+        self.themes = ThemePage(self)
+        self.settings = SettingsPage(self)
+        self.stack.add_titled_with_icon(self.walls, "walls", "Wallpapers", "preferences-desktop-wallpaper-symbolic")
+        self.stack.add_titled_with_icon(self.themes, "themes", "Themes", "preferences-color-symbolic")
+        self.stack.add_titled_with_icon(self.settings, "settings", "Settings", "emblem-system-symbolic")
+        tv.set_content(self.stack)
+        self.toasts.set_child(tv)
+        self.set_content(self.toasts)
+        self._stamp = self.stamp()
+        GLib.timeout_add_seconds(2, self.watch)
+
+    def stamp(self):
+        out = []
+        for p in (SCHEME, WALL_STATE):
+            try:
+                out.append(p.stat().st_mtime)
+            except OSError:
+                out.append(0)
+        return out
+
+    def watch(self):
+        s = self.stamp()
+        if s != self._stamp:  # changed here or elsewhere (keybind, quick toggle, rotation)
+            self._stamp = s
+            self.walls.mark_current()
+            self.themes.sync()
+        return True
+
+    def toast(self, msg):
+        self.toasts.add_toast(Adw.Toast(title=GLib.markup_escape_text(msg), timeout=3))
+
+    def bg(self, fn, done=None):
+        self.spinner.set_visible(True)
+
+        def work():
+            r = fn()
+            GLib.idle_add(finish, r)
+
+        def finish(r):
+            self.spinner.set_visible(False)
+            if done:
+                done(r)
+
+        threading.Thread(target=work, daemon=True).start()
+
+    def after_change(self, r=None):
+        if r and r[0] != 0:
+            self.toast((r[1].splitlines() or ["Failed"])[-1][:120])
+        self._stamp = self.stamp()
+        self.walls.mark_current()
+        self.themes.sync()
+
+
+class App(Adw.Application):
+    """`look-panel [wallpapers|themes|settings]` opens (or focuses) the app on that tab."""
+
+    def __init__(self):
+        super().__init__(application_id=APP_ID, flags=Gio.ApplicationFlags.HANDLES_COMMAND_LINE)
+
+    def do_command_line(self, cmdline):
+        args = cmdline.get_arguments()[1:]
+        win = self.props.active_window or Appearance(self)
+        tab = {"wallpapers": "walls", "walls": "walls", "themes": "themes", "theme": "themes",
+               "settings": "settings"}.get(args[0].lower() if args else "", None)
+        if tab:
+            win.stack.set_visible_child_name(tab)
+        win.present()
+        return 0
+
+
+if __name__ == "__main__":
+    sys.exit(App().run(sys.argv))

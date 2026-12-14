@@ -110,6 +110,14 @@
                 ]
             },
             {
+                "name": "Appearance",
+                "icon": "palette",
+                "description": "Wallpapers, themes, light/dark and rotation (SUPER+SHIFT+A)",
+                "command": [
+                    "look-panel"
+                ]
+            },
+            {
                 "name": "Dynamic colours",
                 "icon": "auto_awesome",
                 "description": "Colour the whole desktop from the wallpaper",

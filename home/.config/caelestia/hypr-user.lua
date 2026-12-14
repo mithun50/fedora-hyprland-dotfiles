@@ -89,3 +89,8 @@ hl.bind("SUPER + SHIFT + H", hl.dsp.exec_cmd("router-panel"))
 -- Look: next random wallpaper (recolours everything with the dynamic scheme) / light-dark
 hl.bind("SUPER + SHIFT + W", hl.dsp.exec_cmd("theme wall next"))
 hl.bind("SUPER + ALT + W", hl.dsp.exec_cmd("theme mode toggle"))
+
+-- Appearance app (wallpapers & themes)
+hl.window_rule({ match = { class = "io.github.mithun50.Appearance" }, float = true, size = "960 760", center = true })
+hl.window_rule({ match = { class = "io.github.mithun50.Appearance" }, opacity = "1 override" })
+hl.bind("SUPER + SHIFT + A", hl.dsp.exec_cmd("look-panel"))

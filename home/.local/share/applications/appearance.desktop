@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Appearance
+GenericName=Wallpapers & themes
+Comment=Pick wallpapers, colour themes, light/dark mode and wallpaper rotation
+Exec=look-panel
+Icon=preferences-desktop-wallpaper
+Terminal=false
+Categories=Settings;DesktopSettings;
+Keywords=wallpaper;theme;colour;color;dark;light;scheme;background;
+StartupWMClass=io.github.mithun50.Appearance

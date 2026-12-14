@@ -40,6 +40,11 @@ fish doesn't read `~/.bashrc`, so `~/.config/fish/conf.d/local-bin.fish` adds `~
 Wallpapers: Caelestia doesn't ship any. The shell lists whatever is in `~/Pictures/Wallpapers` (`paths.wallpaperDir` in `shell.json`). The `wallpapers` step fills that folder from the KDE Plasma wallpaper package, so drop your own images there to see them in `>wallpaper`.
 
 ### Themes & wallpapers
+**Appearance app** (`SUPER+SHIFT+A`, launcher **Appearance** or `>appearance`):
+- **Wallpapers**: thumbnail grid of every folder, filter (All / KDE / GNOME / Fedora / Custom) and search, click to set, Random, *Add images…* (copied to `Custom/`)
+- **Themes**: dark mode switch, Dynamic or any theme/flavour shown as colour-swatch cards, colour style (tonal, vibrant, expressive…)
+- **Settings**: automatic wallpaper rotation + interval, which apps follow the theme (Qt / KDE / VS Code), shell transparency, re-import wallpapers
+
 - **85 wallpapers** in `~/Pictures/Wallpapers/{KDE,GNOME,Fedora}`: KDE Plasma, GNOME (light + dark) and Fedora 40–45 artwork, all freely licensed Fedora packages. `wallpapers-import` converts JPEG XL / SVG and caps images at 2560 px. Drop your own images in any folder.
 - **Dynamic colours**: the `dynamic` scheme recolours everything from the wallpaper. Or pick a fixed theme: Catppuccin, Tokyo Night, Gruvbox, Nord, Rosé Pine, Dracula, Everforest, One Dark, Solarized…
 - **Everything follows the theme**: Caelestia shell, Hyprland borders, GTK (adw-gtk3), terminals, btop, plus Qt/KDE apps (qt6ct palette + `kdeglobals`) and VS Code (`workbench.colorCustomizations`) through **`theme-sync`**, Caelestia's theme `postHook` (`cli.json`). Papirus icons switch light/dark.
@@ -133,7 +138,7 @@ So any of these works: phone USB tethering → hotspot, Wi-Fi → Ethernet port,
 | `CTRL+ALT+R` | Record screen | `SUPER+SHIFT+C` | Colour picker |
 | `SUPER+S` | Scratchpad | `CTRL+SUPER+ALT+R` | Restart shell |
 | `SUPER+SHIFT+H` | Router (internet sharing) | `SUPER+SHIFT+W` | Next wallpaper |
-| `SUPER+ALT+W` | Light / dark mode | | |
+| `SUPER+ALT+W` | Light / dark mode | `SUPER+SHIFT+A` | Appearance (wallpapers & themes) |
 | Hold right mouse (in Claude Code) | Push-to-talk, same as holding Space | | |
 
 Full list: `~/.config/hypr/hyprland/keybinds.lua` and `~/.config/hypr/variables.lua`.

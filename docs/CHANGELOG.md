@@ -2,6 +2,7 @@
 
 ## 2026-12-14
 ### Added
+- **Appearance app** (`look-panel`, GTK4/libadwaita, `SUPER+SHIFT+A`): wallpaper thumbnail grid with folders/search/add images, theme cards with colour swatches, dark mode, colour style, rotation interval, per-app theme-sync switches, shell transparency
 - **Wallpapers**: `wallpapers-import` collects KDE, GNOME (light/dark) and Fedora 40–45 wallpapers (85) into `~/Pictures/Wallpapers/{KDE,GNOME,Fedora}`, converting JPEG XL/SVG
 - **Theme switching**: `theme` CLI (mode / scheme / wallpaper / rotation), `dynamic` scheme by default, wallpaper rotation timer (`wallpaper-rotate.timer`, off by default)
 - **`theme-sync`** (Caelestia theme postHook): Qt via qt6ct, KDE apps via `kdeglobals`, VS Code colours + light/dark theme. Papirus icons and adw-gtk3 installed
