@@ -85,3 +85,7 @@ end, { release = true, non_consuming = true })
 hl.window_rule({ match = { class = "io.github.mithun50.Router" }, float = true, size = "580 800", center = true })
 hl.window_rule({ match = { class = "io.github.mithun50.Router" }, opacity = "1 override" })
 hl.bind("SUPER + SHIFT + H", hl.dsp.exec_cmd("router-panel"))
+
+-- Look: next random wallpaper (recolours everything with the dynamic scheme) / light-dark
+hl.bind("SUPER + SHIFT + W", hl.dsp.exec_cmd("theme wall next"))
+hl.bind("SUPER + ALT + W", hl.dsp.exec_cmd("theme mode toggle"))

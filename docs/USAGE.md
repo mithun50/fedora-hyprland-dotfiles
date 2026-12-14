@@ -7,14 +7,28 @@ Day-to-day reference for this setup.
 | Want to… | Do |
 |---|---|
 | Open an app | Tap `SUPER`, type its name |
-| Change wallpaper (recolours the whole desktop) | Launcher → `>wallpaper`, or `caelestia wallpaper -f ~/Pictures/Wallpapers/<file>` |
-| Random wallpaper | `caelestia wallpaper -r` |
+| Change wallpaper (recolours the whole desktop) | Launcher → `>wallpaper`, or `SUPER+SHIFT+W` (see below) |
 | Change Hyprland settings with a GUI | Launcher → **HyprMod** (saves to `~/.config/hypr/hyprland-gui.lua`) |
 | Change apps for the keybinds | `~/.config/caelestia/hypr-vars.lua` |
 | Add your own Hyprland settings | `~/.config/caelestia/hypr-user.lua` |
 | Change idle / lock behaviour | `~/.config/caelestia/shell.json` |
 | Restart the shell if it glitches | `CTRL+SUPER+ALT+R` |
 | Check config errors | `hyprctl configerrors` |
+
+### Themes & wallpapers
+
+| Want to… | Do |
+|---|---|
+| Next wallpaper | `SUPER+SHIFT+W`, the **Next wallpaper** quick toggle, or `theme wall next` (`theme wall next GNOME` for one folder) |
+| Pick a wallpaper | Launcher → `>wallpaper` (lists all folders), or `theme wall set <file>` |
+| Light / dark | `SUPER+ALT+W`, the **Dark mode** quick toggle, or `theme mode toggle` |
+| Colours from the wallpaper | `theme scheme dynamic` (default) |
+| A fixed theme | `theme scheme catppuccin mocha`, `theme scheme tokyonight`, `theme scheme gruvbox hard`… `theme schemes` lists them all. Or launcher `>scheme` |
+| Change wallpaper automatically | **Auto wallpaper** quick toggle, or `theme rotate on 15` (minutes) / `theme rotate off` |
+| More wallpapers | Put images in `~/Pictures/Wallpapers` (any subfolder). `theme import` re-collects the Fedora/KDE/GNOME ones |
+| See current look | `theme status` |
+
+Qt/KDE apps (Dolphin…) pick up new colours when reopened. VS Code updates live. To stop `theme-sync` touching an app, create `~/.config/caelestia/theme-sync.json`, e.g. `{"vscode": false}`.
 
 ### Scaling
 125% is set in `hypr-user.lua` (`hl.monitor({ output = "eDP-1", …, scale = 1.25 })`). Use `1.5` for bigger, `1` for native.

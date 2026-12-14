@@ -24,11 +24,11 @@ echo "==> 2/4 m3shapes (Material 3 shapes QML module)"
   && cmake --build build && sudo cmake --install build)
 
 echo "==> 3/4 caelestia-shell"
-# Local patches (hotspot/router quick toggle, bar icon and popout) from the dotfiles repo:
+# Local patches (hotspot/router + theme quick toggles, bar icon and popout) from the dotfiles repo:
 # taken off before pulling, put back after, so updates don't conflict.
 PATCHES="${CAELESTIA_PATCHES:-$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/../patches/caelestia-shell}"
 (cd caelestia-shell \
-  && for p in "$PATCHES"/*.patch; do [ -f "$p" ] && git apply -R --check "$p" 2>/dev/null && git apply -R "$p"; done; \
+  && for p in $(ls -r "$PATCHES"/*.patch 2>/dev/null); do git apply -R --check "$p" 2>/dev/null && git apply -R "$p"; done; \
   git pull -q \
   && for p in "$PATCHES"/*.patch; do [ -f "$p" ] || continue; git apply "$p" || echo "!! $(basename "$p") no longer applies; skipping"; done; \
   cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \

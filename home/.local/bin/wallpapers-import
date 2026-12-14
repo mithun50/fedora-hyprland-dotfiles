@@ -1,0 +1,51 @@
+#!/usr/bin/env bash
+# wallpapers-import - collect the freely licensed wallpapers Fedora ships into
+# ~/Pictures/Wallpapers/{KDE,GNOME,Fedora}, which Caelestia's >wallpaper picker lists.
+# JPEG XL / SVG are converted to JPEG/PNG (Caelestia's colour extraction needs them),
+# big images are capped at 2560px. Safe to re-run; existing files are kept.
+# Packages: plasma-workspace-wallpapers, gnome-backgrounds, f40..f45-backgrounds-base
+set -uo pipefail
+W="${1:-$HOME/Pictures/Wallpapers}"
+mkdir -p "$W"/{KDE,GNOME,Fedora}
+n=0
+
+put() {  # put SRC DEST (DEST without extension)
+  local src="$1" dst="$2" ext="${1##*.}"
+  case "$ext" in
+    jpg|jpeg|png) [[ -e "$dst.$ext" ]] && return
+                  if [[ $(identify -format '%w' "$src" 2>/dev/null || echo 0) -gt 3840 ]]; then
+                    magick "$src" -resize '2560x2560>' -quality 92 "$dst.jpg"
+                  else cp "$src" "$dst.$ext"; fi ;;
+    jxl) [[ -e "$dst.jpg" ]] && return; magick "$src" -resize '2560x2560>' -quality 92 "$dst.jpg" ;;
+    svg) [[ -e "$dst.png" ]] && return; magick -density 192 -background none "$src" -resize '2560x2560>' "$dst.png" ;;
+    *) return ;;
+  esac && n=$((n + 1))
+}
+
+# KDE Plasma: largest common size of each wallpaper
+for d in /usr/share/wallpapers/*/contents/images; do
+  name="$(basename "$(dirname "$(dirname "$d")")")"
+  f="$(ls "$d"/2560x1600.* "$d"/1920x1080.* "$d"/3840x2160.* 2>/dev/null | head -1)" || true
+  [[ -n "$f" ]] && put "$f" "$W/KDE/$name"
+done
+# GNOME: light (-l) and dark (-d) variants
+for f in /usr/share/backgrounds/gnome/*.{jxl,svg,png,jpg}; do
+  [[ -f "$f" ]] || continue
+  b="$(basename "${f%.*}")"
+  case "$b" in
+    *-d) b="${b%-d}-dark" ;;
+    *-l) b="${b%-l}-light" ;;
+  esac
+  put "$f" "$W/GNOME/$b"
+done
+# Fedora release artwork (day/night)
+for f in /usr/share/backgrounds/f[0-9]*/default/f*-01-*.{png,jxl,jpg}; do
+  [[ -f "$f" ]] && put "$f" "$W/Fedora/$(basename "${f%.*}")"
+done
+
+# Older flat layout: move loose files into KDE/ (drop them if KDE/ already has an identical copy)
+for f in "$W"/*.{jpg,png,jpeg}; do
+  [[ -f "$f" ]] || continue
+  if cmp -s "$f" "$W/KDE/$(basename "$f")"; then rm -f "$f"; else mv -n "$f" "$W/KDE/"; fi
+done
+echo "wallpapers-import: $n new image(s) in $W ($(find "$W" -type f | wc -l) total)"

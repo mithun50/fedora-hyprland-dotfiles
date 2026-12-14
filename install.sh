@@ -61,6 +61,8 @@ PKGS_CAELESTIA_BUILD=(
 )
 PKGS_SYSTEM=(
   hostapd dnsmasq qrencode iw python3-gobject gtk4 libadwaita
+  papirus-icon-theme adw-gtk3-theme ImageMagick gnome-backgrounds
+  f40-backgrounds-base f41-backgrounds-base f42-backgrounds-base f43-backgrounds-base f44-backgrounds-base f45-backgrounds-base
   tuned tuned-ppd thermald
   ffmpeg libva-nvidia-driver intel-media-driver libva-utils vulkan-tools mesa-demos
 )
@@ -282,14 +284,16 @@ PY
 
 # ---------------------------------------------------------------------------
 step_wallpapers() {
-  log "Wallpapers (KDE Plasma collection) -> ~/Pictures/Wallpapers"
-  local W="$HOME/Pictures/Wallpapers"; mkdir -p "$W"
-  for d in /usr/share/wallpapers/*/contents/images; do
-    n="$(basename "$(dirname "$(dirname "$d")")")"
-    f="$(ls "$d"/2560x1600.* "$d"/1920x1080.* "$d"/3840x2160.* 2>/dev/null | head -1)" || true
-    [[ -n "$f" && "${f##*.}" != jxl ]] && cp -n "$f" "$W/$n.${f##*.}"
-  done
-  command -v caelestia >/dev/null && [[ -f "$W/DarkestHour.jpg" ]] && caelestia wallpaper -f "$W/DarkestHour.jpg" >/dev/null 2>&1 || true
+  log "Wallpapers (KDE + GNOME + Fedora) -> ~/Pictures/Wallpapers/{KDE,GNOME,Fedora}"
+  "$REPO/home/.local/bin/wallpapers-import"
+  log "Theme: dynamic colours from the wallpaper; theme-sync for Qt/KDE/VS Code"
+  systemctl --user daemon-reload
+  if command -v caelestia >/dev/null; then
+    caelestia scheme set -n dynamic >/dev/null 2>&1 || true
+    [[ -f "$HOME/Pictures/Wallpapers/GNOME/amber-dark.jpg" ]] \
+      && caelestia wallpaper -f "$HOME/Pictures/Wallpapers/GNOME/amber-dark.jpg" >/dev/null 2>&1 || true
+  fi
+  "$HOME/.local/bin/theme-sync" 2>/dev/null || true
 }
 
 # ---------------------------------------------------------------------------

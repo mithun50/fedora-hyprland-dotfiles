@@ -23,7 +23,10 @@ cp "$HOME/.config/fish/functions/"*.fish "$H/.config/fish/functions/"
 for f in "$HOME/.config/autostart/"*.desktop; do
   grep -qx 'Hidden=true' "$f" && install -m644 "$f" "$H/.config/autostart/"
 done
-cp "$HOME/.local/bin/nvidia-run" "$HOME/.local/bin/hotspot" "$HOME/.local/bin/router-panel" "$H/.local/bin/"
+for b in nvidia-run hotspot router-panel theme theme-sync wallpapers-import; do cp "$HOME/.local/bin/$b" "$H/.local/bin/"; done
+mkdir -p "$H/.config/systemd/user"
+cp "$HOME/.config/systemd/user/wallpaper-rotate."{service,timer} "$H/.config/systemd/user/"
+cp "$HOME/.config/caelestia/cli.json" "$H/.config/caelestia/"
 cp "$HOME/.config/pipewire/pipewire.conf.d/50-bt-combined.conf" "$H/.config/pipewire/pipewire.conf.d/"
 cp "$HOME/.local/share/applications/"{hotspot,router}.desktop "$H/.local/share/applications/"
 sed -n '/# --- Flutter \/ Android ---/,$p' "$HOME/.bashrc" | grep -v '.cargo/env' > "$H/.bashrc.flutter-android"

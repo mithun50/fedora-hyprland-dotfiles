@@ -1,0 +1,6 @@
+{
+    "theme": {
+        "postHook": "$HOME/.local/bin/theme-sync",
+        "enableDiscord": false
+    }
+}

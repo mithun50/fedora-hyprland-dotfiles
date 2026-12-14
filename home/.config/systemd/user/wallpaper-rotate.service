@@ -1,0 +1,7 @@
+[Unit]
+Description=Switch to a random wallpaper (theme rotate)
+
+[Service]
+Type=oneshot
+ExecStart=/bin/sh -c 'exec caelestia wallpaper -r'
+Environment=PATH=/usr/local/bin:/usr/bin:/bin

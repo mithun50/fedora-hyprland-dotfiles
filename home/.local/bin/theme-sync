@@ -1,0 +1,228 @@
+#!/usr/bin/env python3
+"""theme-sync: make the apps Caelestia doesn't theme follow the current scheme.
+
+Runs as Caelestia's theme postHook (~/.config/caelestia/cli.json), so it fires on
+every wallpaper / scheme / light-dark change. Can also be run by hand.
+
+  * Qt apps via qt6ct   -> ~/.config/qt6ct/colors/caelestia.conf + qt6ct.conf
+  * KDE apps (Dolphin…) -> [Colors:*] in ~/.config/kdeglobals (from Caelestia's Qt scheme)
+  * VS Code             -> Default Dark/Light Modern + workbench.colorCustomizations
+  * Papirus icons       -> light/dark icon theme for Qt/KDE
+
+Opt out per app by creating ~/.config/caelestia/theme-sync.json, e.g.
+  {"qt": true, "kde": true, "vscode": false}
+"""
+import json
+import os
+import re
+import sys
+from pathlib import Path
+
+HOME = Path.home()
+CFG = HOME / ".config"
+STATE = HOME / ".local/state/caelestia/scheme.json"
+
+
+def load_scheme():
+    if os.environ.get("SCHEME_COLOURS"):
+        return json.loads(os.environ["SCHEME_COLOURS"]), os.environ.get("SCHEME_MODE", "dark")
+    s = json.loads(STATE.read_text())
+    return s["colours"], s.get("mode", "dark")
+
+
+def enabled(key):
+    try:
+        return json.loads((CFG / "caelestia/theme-sync.json").read_text()).get(key, True)
+    except (OSError, ValueError):
+        return True
+
+
+def atomic(path: Path, text: str):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    tmp.write_text(text)
+    tmp.replace(path)
+
+
+def hx(c, alpha="ff"):
+    return f"#{alpha}{c.lstrip('#')}"
+
+
+# ----------------------------------------------------------------- Qt ---
+
+def sync_qt(c, mode):
+    # QPalette roles, in order: WindowText Button Light Midlight Dark Mid Text BrightText
+    # ButtonText Base Window Shadow Highlight HighlightedText Link LinkVisited AlternateBase
+    # NoRole ToolTipBase ToolTipText PlaceholderText
+    def row(fg, dimfg):
+        return ", ".join([
+            hx(fg), hx(c["surfaceContainerHigh"]), hx(c["surfaceBright"]), hx(c["surfaceContainerHighest"]),
+            hx(c["surfaceContainerLowest"]), hx(c["outlineVariant"]), hx(fg), hx(c["onPrimary"] if mode == "light" else "ffffff"),
+            hx(fg), hx(c["surfaceContainerLow"]), hx(c["surface"]), hx(c["shadow"]),
+            hx(c["primary"]), hx(c["onPrimary"]), hx(c["primary"]), hx(c["tertiary"]), hx(c["surfaceContainer"]),
+            hx(c["surface"]), hx(c["inverseSurface"]), hx(c["inverseOnSurface"]), hx(dimfg, "80"),
+        ])
+
+    active = row(c["onSurface"], c["onSurfaceVariant"])
+    disabled = row(c["outline"], c["outline"])
+    atomic(CFG / "qt6ct/colors/caelestia.conf",
+           f"[ColorScheme]\nactive_colors={active}\ndisabled_colors={disabled}\ninactive_colors={active}\n")
+
+    conf = CFG / "qt6ct/qt6ct.conf"
+    text = conf.read_text() if conf.exists() else ""
+    want = {
+        "color_scheme_path": str(CFG / "qt6ct/colors/caelestia.conf"),
+        "custom_palette": "true",
+        "icon_theme": f"Papirus-{mode.capitalize()}",
+        "style": "Breeze",
+    }
+    if "[Appearance]" not in text:
+        text = "[Appearance]\n" + text
+    head, _, rest = text.partition("[Appearance]\n")
+    body, nxt, tail = rest.partition("\n[")
+    lines = [l for l in body.splitlines() if l.split("=", 1)[0] not in want]
+    lines += [f"{k}={v}" for k, v in want.items()]
+    atomic(conf, head + "[Appearance]\n" + "\n".join(lines) + ("\n[" + tail if nxt else "\n"))
+
+
+# ---------------------------------------------------------------- KDE ---
+
+def ini_sections(text):
+    """[(header, body_lines)] keeping order; header '' = preamble."""
+    out, cur, body = [], "", []
+    for line in text.splitlines():
+        if line.startswith("["):
+            out.append((cur, body))
+            cur, body = line, []
+        else:
+            body.append(line)
+    out.append((cur, body))
+    return out
+
+
+def sync_kde(mode):
+    src = CFG / "qtengine/caelestia.colors"   # KDE colour scheme Caelestia generates
+    if not src.exists():
+        return
+    theirs = [(h, b) for h, b in ini_sections(src.read_text())
+              if h.startswith(("[Colors:", "[ColorEffects:"))]
+    kg = CFG / "kdeglobals"
+    mine = ini_sections(kg.read_text()) if kg.exists() else [("", [])]
+    keep = [(h, b) for h, b in mine if not h.startswith(("[Colors:", "[ColorEffects:"))]
+
+    def set_key(sections, header, key, value):
+        for h, b in sections:
+            if h == header:
+                b[:] = [l for l in b if not l.startswith(key + "=")] + [f"{key}={value}"]
+                return
+        sections.append((header, [f"{key}={value}"]))
+
+    set_key(keep, "[General]", "ColorScheme", "Caelestia")
+    set_key(keep, "[Icons]", "Theme", f"Papirus-{mode.capitalize()}")
+    out = []
+    for h, b in keep + theirs:
+        b = [l for l in b if l.strip()]
+        if h:
+            out.append(h)
+        out.extend(b)
+        out.append("")
+    atomic(kg, "\n".join(out).strip() + "\n")
+
+
+# ------------------------------------------------------------- VS Code ---
+
+def sync_vscode(c, mode):
+    path = CFG / "Code/User/settings.json"
+    if not path.parent.exists():
+        return
+    raw = path.read_text() if path.exists() else "{}"
+    try:
+        s = json.loads(raw or "{}")
+    except ValueError:
+        # settings.json with comments/trailing commas: try a light JSONC clean-up
+        cleaned = re.sub(r"(?m)^\s*//.*$", "", raw)
+        cleaned = re.sub(r",(\s*[}\]])", r"\1", cleaned)
+        try:
+            s = json.loads(cleaned)
+        except ValueError:
+            print("theme-sync: VS Code settings.json isn't plain JSON; skipped", file=sys.stderr)
+            return
+
+    p = lambda k: "#" + c[k].lstrip("#")  # noqa: E731
+    cc = {
+        "foreground": p("onSurface"),
+        "focusBorder": p("primary"),
+        "selection.background": p("primary") + "55",
+        "textLink.foreground": p("primary"),
+        "textLink.activeForeground": p("tertiary"),
+        "button.background": p("primary"),
+        "button.foreground": p("onPrimary"),
+        "button.hoverBackground": p("primaryDim") if "primaryDim" in c else p("primary"),
+        "badge.background": p("primary"),
+        "badge.foreground": p("onPrimary"),
+        "progressBar.background": p("primary"),
+        "editor.background": p("surface"),
+        "editor.foreground": p("onSurface"),
+        "editorCursor.foreground": p("primary"),
+        "editor.selectionBackground": p("primaryContainer") + "99",
+        "editor.lineHighlightBackground": p("surfaceContainerLow"),
+        "editorLineNumber.foreground": p("outline"),
+        "editorLineNumber.activeForeground": p("primary"),
+        "editorWidget.background": p("surfaceContainer"),
+        "editorGroupHeader.tabsBackground": p("surfaceContainerLow"),
+        "tab.activeBackground": p("surface"),
+        "tab.inactiveBackground": p("surfaceContainerLow"),
+        "tab.activeBorderTop": p("primary"),
+        "tab.border": p("surfaceContainerLow"),
+        "sideBar.background": p("surfaceContainerLow"),
+        "sideBarSectionHeader.background": p("surfaceContainerLow"),
+        "activityBar.background": p("surfaceContainerLow"),
+        "activityBar.foreground": p("primary"),
+        "activityBar.activeBorder": p("primary"),
+        "activityBarBadge.background": p("primary"),
+        "activityBarBadge.foreground": p("onPrimary"),
+        "titleBar.activeBackground": p("surfaceContainerLow"),
+        "titleBar.inactiveBackground": p("surfaceContainerLow"),
+        "statusBar.background": p("surfaceContainerLow"),
+        "statusBar.foreground": p("onSurfaceVariant"),
+        "statusBarItem.remoteBackground": p("primary"),
+        "statusBarItem.remoteForeground": p("onPrimary"),
+        "panel.background": p("surface"),
+        "panel.border": p("outlineVariant"),
+        "terminal.background": p("surface"),
+        "terminal.foreground": p("onSurface"),
+        "input.background": p("surfaceContainerHigh"),
+        "dropdown.background": p("surfaceContainerHigh"),
+        "list.activeSelectionBackground": p("secondaryContainer"),
+        "list.activeSelectionForeground": p("onSecondaryContainer"),
+        "list.inactiveSelectionBackground": p("surfaceContainerHigh"),
+        "list.hoverBackground": p("surfaceContainer"),
+        "quickInput.background": p("surfaceContainer"),
+        "menu.background": p("surfaceContainer"),
+        "scrollbarSlider.background": p("outlineVariant") + "80",
+    }
+    ansi = ["Black", "Red", "Green", "Yellow", "Blue", "Magenta", "Cyan", "White"]
+    for i in range(16):
+        if f"term{i}" in c:
+            cc[f"terminal.ansi{'Bright' if i >= 8 else ''}{ansi[i % 8]}"] = p(f"term{i}")
+
+    s["workbench.colorTheme"] = "Default Light Modern" if mode == "light" else "Default Dark Modern"
+    s["workbench.colorCustomizations"] = cc
+    s["window.autoDetectColorScheme"] = False
+    atomic(path, json.dumps(s, indent=4) + "\n")
+
+
+def main():
+    colours, mode = load_scheme()
+    for key, fn in (("qt", lambda: sync_qt(colours, mode)),
+                    ("kde", lambda: sync_kde(mode)),
+                    ("vscode", lambda: sync_vscode(colours, mode))):
+        if enabled(key):
+            try:
+                fn()
+            except Exception as e:  # never break the theme change
+                print(f"theme-sync: {key}: {e}", file=sys.stderr)
+
+
+if __name__ == "__main__":
+    main()

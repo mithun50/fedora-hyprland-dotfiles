@@ -1,0 +1,82 @@
+#!/usr/bin/env bash
+# theme - one command for the look of the desktop (wraps the Caelestia CLI).
+#   theme mode [light|dark|toggle]      light / dark mode (default: toggle)
+#   theme scheme <name> [flavour]       e.g. dynamic, catppuccin mocha, tokyonight, gruvbox hard
+#   theme schemes                       list schemes and flavours
+#   theme wall next [folder]            random wallpaper (optionally from KDE / GNOME / Fedora)
+#   theme wall set <file>               set a wallpaper
+#   theme rotate on [minutes]|off|toggle|status   change wallpaper automatically (default 30 min)
+#   theme import                        re-import Fedora/KDE/GNOME wallpapers
+#   theme status
+# With the "dynamic" scheme, every wallpaper change recolours the whole desktop
+# (shell, Hyprland, GTK, Qt/KDE, terminals, VS Code, btop) via theme-sync.
+set -uo pipefail
+W="$HOME/Pictures/Wallpapers"
+TIMER=wallpaper-rotate.timer
+DROPIN="$HOME/.config/systemd/user/$TIMER.d/interval.conf"
+
+notify() {
+  if [[ -t 1 ]]; then echo "$1${2:+: $2}"
+  else caelestia shell toaster info "$1" "${2:-}" "${3:-palette}" >/dev/null 2>&1 || notify-send "$1" "${2:-}"; fi
+}
+cur_mode() { python3 -c 'import json,os;print(json.load(open(os.path.expanduser("~/.local/state/caelestia/scheme.json")))["mode"])' 2>/dev/null || echo dark; }
+
+mode() {
+  local m="${1:-toggle}"
+  [[ $m == toggle ]] && { [[ "$(cur_mode)" == dark ]] && m=light || m=dark; }
+  caelestia scheme set -m "$m" && notify "Theme" "${m^} mode" "${m}_mode"
+}
+
+wall() {
+  case "${1:-next}" in
+    next)
+      local dir="$W"; [[ -n ${2:-} ]] && dir="$W/$2"
+      caelestia wallpaper -r "$dir" ;;
+    set) [[ -f ${2:-} ]] || { echo "theme wall set <file>" >&2; exit 1; }
+         caelestia wallpaper -f "$2" ;;
+    *) echo "theme wall next [folder] | set <file>" >&2; exit 1 ;;
+  esac
+}
+
+rotate() {
+  case "${1:-status}" in
+    on)
+      local min="${2:-30}"
+      mkdir -p "$(dirname "$DROPIN")"
+      printf '[Timer]\nOnUnitActiveSec=\nOnActiveSec=%smin\nOnUnitActiveSec=%smin\n' "$min" "$min" > "$DROPIN"
+      systemctl --user daemon-reload
+      systemctl --user enable --now "$TIMER" >/dev/null 2>&1
+      systemctl --user restart "$TIMER"
+      notify "Wallpaper rotation" "On, every $min min" "autorenew" ;;
+    off)
+      systemctl --user disable --now "$TIMER" >/dev/null 2>&1
+      notify "Wallpaper rotation" "Off" "autorenew" ;;
+    toggle)
+      if systemctl --user is-active -q "$TIMER"; then rotate off; else rotate on; fi ;;
+    status)
+      if systemctl --user is-active -q "$TIMER"; then
+        echo "on (every $(sed -n 's/^OnUnitActiveSec=\(.\+\)/\1/p' "$DROPIN" | tail -1 2>/dev/null || echo 30min))"
+      else echo off; fi ;;
+    *) echo "theme rotate on [minutes]|off|toggle|status" >&2; exit 1 ;;
+  esac
+}
+
+case "${1:-status}" in
+  mode) shift; mode "$@" ;;
+  scheme)
+    shift; [[ -n ${1:-} ]] || { echo "theme scheme <name> [flavour]" >&2; exit 1; }
+    if [[ -n ${2:-} ]]; then caelestia scheme set -n "$1" -f "$2"; else caelestia scheme set -n "$1"; fi \
+      && notify "Theme" "$1${2:+ $2}" ;;
+  schemes) caelestia scheme list | python3 -c 'import json,sys
+for k, v in json.load(sys.stdin).items(): print(k.ljust(12), " ".join(v))' ;;
+  wall|wallpaper) shift; wall "$@" ;;
+  rotate) shift; rotate "$@" ;;
+  import) wallpapers-import ;;
+  status)
+    caelestia scheme get | sed -n '2,5p'
+    echo "    Wallpaper: $(caelestia wallpaper 2>/dev/null || cat ~/.local/state/caelestia/wallpaper/path.txt)"
+    echo "    Rotation: $(rotate status)"
+    echo "    Wallpapers: $(find "$W" -type f 2>/dev/null | wc -l) in $W" ;;
+  -h|--help|help) sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//' ;;
+  *) echo "unknown: $1 (try: theme help)" >&2; exit 1 ;;
+esac

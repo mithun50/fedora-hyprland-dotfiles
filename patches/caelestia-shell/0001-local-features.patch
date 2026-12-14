@@ -146,10 +146,10 @@ index 00000000..c9c5de66
 +    }
 +}
 diff --git a/modules/utilities/cards/Toggles.qml b/modules/utilities/cards/Toggles.qml
-index 6cf1669c..53dbac0e 100644
+index 6cf1669c..8587dae0 100644
 --- a/modules/utilities/cards/Toggles.qml
 +++ b/modules/utilities/cards/Toggles.qml
-@@ -109,6 +109,15 @@ StyledRect {
+@@ -109,6 +109,40 @@ StyledRect {
                          }
                      }
                  }
@@ -160,6 +160,31 @@ index 6cf1669c..53dbac0e 100644
 +                        checked: Hotspot.active
 +                        enabled: !Hotspot.busy
 +                        onClicked: Hotspot.toggle()
++                    }
++                }
++                DelegateChoice {
++                    roleValue: "darkMode"
++                    delegate: Toggle {
++                        icon: "dark_mode"
++                        checked: !Colours.currentLight
++                        onClicked: Colours.setMode(Colours.currentLight ? "dark" : "light")
++                    }
++                }
++                DelegateChoice {
++                    roleValue: "wallpaperRotate"
++                    delegate: Toggle {
++                        icon: "autorenew"
++                        checked: Look.rotating
++                        onClicked: Look.toggleRotate()
++                    }
++                }
++                DelegateChoice {
++                    roleValue: "nextWallpaper"
++                    delegate: Toggle {
++                        icon: "wallpaper"
++                        isToggle: false
++                        inactiveOnColour: Colours.palette.m3onSurfaceVariant
++                        onClicked: Look.nextWallpaper()
 +                    }
 +                }
                  DelegateChoice {
@@ -252,5 +277,56 @@ index 00000000..1a7954ce
 +        repeat: true
 +        triggeredOnStart: true
 +        onTriggered: root.refresh()
++    }
++}
+diff --git a/services/Look.qml b/services/Look.qml
+new file mode 100644
+index 00000000..76269c3d
+--- /dev/null
++++ b/services/Look.qml
+@@ -0,0 +1,45 @@
++pragma Singleton
++
++import QtQuick
++import Quickshell
++import Quickshell.Io
++
++// Wallpaper rotation state + actions, via the `theme` CLI (fedora-hyprland-dotfiles).
++Singleton {
++    id: root
++
++    property bool rotating: false
++
++    function toggleRotate(): void {
++        root.rotating = !root.rotating; // optimistic
++        Quickshell.execDetached(["theme", "rotate", "toggle"]);
++        refreshTimer.restart();
++    }
++
++    function nextWallpaper(): void {
++        Quickshell.execDetached(["theme", "wall", "next"]);
++    }
++
++    Process {
++        id: statusProc
++
++        command: ["theme", "rotate", "status"]
++        stdout: StdioCollector {
++            onStreamFinished: root.rotating = text.trim().startsWith("on")
++        }
++    }
++
++    Timer {
++        id: refreshTimer
++
++        interval: 10000
++        running: true
++        repeat: true
++        triggeredOnStart: true
++        onTriggered: {
++            interval = 10000;
++            if (!statusProc.running)
++                statusProc.running = true;
++        }
 +    }
 +}

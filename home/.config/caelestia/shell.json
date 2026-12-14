@@ -110,6 +110,55 @@
                 ]
             },
             {
+                "name": "Dynamic colours",
+                "icon": "auto_awesome",
+                "description": "Colour the whole desktop from the wallpaper",
+                "command": [
+                    "theme",
+                    "scheme",
+                    "dynamic"
+                ]
+            },
+            {
+                "name": "Next wallpaper",
+                "icon": "wallpaper",
+                "description": "Random wallpaper from ~/Pictures/Wallpapers",
+                "command": [
+                    "theme",
+                    "wall",
+                    "next"
+                ]
+            },
+            {
+                "name": "Auto wallpaper",
+                "icon": "autorenew",
+                "description": "Turn wallpaper rotation on/off (every 30 min)",
+                "command": [
+                    "theme",
+                    "rotate",
+                    "toggle"
+                ]
+            },
+            {
+                "name": "Toggle dark mode",
+                "icon": "contrast",
+                "description": "Switch between light and dark",
+                "command": [
+                    "theme",
+                    "mode",
+                    "toggle"
+                ]
+            },
+            {
+                "name": "Import wallpapers",
+                "icon": "download",
+                "description": "Collect the KDE / GNOME / Fedora wallpapers",
+                "command": [
+                    "theme",
+                    "import"
+                ]
+            },
+            {
                 "name": "Router",
                 "icon": "router",
                 "description": "Internet sharing: hotspot, cable sharing, connected devices",
@@ -250,7 +299,19 @@
                 "enabled": true
             },
             {
-                "id": "settings",
+                "id": "darkMode",
+                "enabled": true
+            },
+            {
+                "id": "nextWallpaper",
+                "enabled": true
+            },
+            {
+                "id": "wallpaperRotate",
+                "enabled": true
+            },
+            {
+                "id": "dnd",
                 "enabled": true
             },
             {
@@ -259,10 +320,10 @@
             },
             {
                 "id": "wallpaperPlaying",
-                "enabled": true
+                "enabled": false
             },
             {
-                "id": "dnd",
+                "id": "settings",
                 "enabled": true
             },
             {

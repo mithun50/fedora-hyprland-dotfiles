@@ -31,12 +31,20 @@ Steps (run in this order by default): `repos packages nvidia fonts caelestia sys
 Personal overrides live in `~/.config/caelestia/` and survive updates to the Caelestia dots:
 - `hypr-vars.lua`: apps (kitty, Firefox, VS Code, Dolphin), cursor, sleep key
 - `hypr-user.lua`: NVIDIA env, 125% scale, lid switch, lock at startup, Claude Code mouse push-to-talk
-- `shell.json`: idle timeouts, lock wallpaper, launcher actions (Router/Hotspot added, Sleep removed because suspend is broken on this laptop)
+- `cli.json`: theme `postHook` → `theme-sync` (Qt/KDE/VS Code follow the colours)
+- `shell.json`: idle timeouts, lock wallpaper, quick toggles, launcher actions (Router/Hotspot added, Sleep removed because suspend is broken on this laptop)
 - `user-config.fish`: shell aliases, fzf
 
 fish doesn't read `~/.bashrc`, so `~/.config/fish/conf.d/local-bin.fish` adds `~/.local/bin` and `~/bin` to fish's PATH. That's where `claude` and other user-installed tools live.
 
 Wallpapers: Caelestia doesn't ship any. The shell lists whatever is in `~/Pictures/Wallpapers` (`paths.wallpaperDir` in `shell.json`). The `wallpapers` step fills that folder from the KDE Plasma wallpaper package, so drop your own images there to see them in `>wallpaper`.
+
+### Themes & wallpapers
+- **85 wallpapers** in `~/Pictures/Wallpapers/{KDE,GNOME,Fedora}`: KDE Plasma, GNOME (light + dark) and Fedora 40–45 artwork, all freely licensed Fedora packages. `wallpapers-import` converts JPEG XL / SVG and caps images at 2560 px. Drop your own images in any folder.
+- **Dynamic colours**: the `dynamic` scheme recolours everything from the wallpaper. Or pick a fixed theme: Catppuccin, Tokyo Night, Gruvbox, Nord, Rosé Pine, Dracula, Everforest, One Dark, Solarized…
+- **Everything follows the theme**: Caelestia shell, Hyprland borders, GTK (adw-gtk3), terminals, btop, plus Qt/KDE apps (qt6ct palette + `kdeglobals`) and VS Code (`workbench.colorCustomizations`) through **`theme-sync`**, Caelestia's theme `postHook` (`cli.json`). Papirus icons switch light/dark.
+- **Controls**: quick toggles **Dark mode**, **Next wallpaper**, **Auto wallpaper** (rotation every 30 min). `SUPER+SHIFT+W` next wallpaper, `SUPER+ALT+W` light/dark, launcher `>wallpaper` (picker), `>scheme`, `>dynamic colours`, `>auto wallpaper`.
+- CLI: `theme` (`theme mode toggle`, `theme scheme catppuccin mocha`, `theme wall next GNOME`, `theme rotate on 15`, `theme status`).
 
 ### NVIDIA (hybrid)
 - RPM Fusion `akmod-nvidia`, built for every installed kernel (`akmods --force` + `dracut`)
@@ -124,7 +132,8 @@ So any of these works: phone USB tethering → hotspot, Wi-Fi → Ethernet port,
 | `Print` | Screenshot | `SUPER+SHIFT+S` | Region screenshot |
 | `CTRL+ALT+R` | Record screen | `SUPER+SHIFT+C` | Colour picker |
 | `SUPER+S` | Scratchpad | `CTRL+SUPER+ALT+R` | Restart shell |
-| `SUPER+SHIFT+H` | Router (internet sharing) | | |
+| `SUPER+SHIFT+H` | Router (internet sharing) | `SUPER+SHIFT+W` | Next wallpaper |
+| `SUPER+ALT+W` | Light / dark mode | | |
 | Hold right mouse (in Claude Code) | Push-to-talk, same as holding Space | | |
 
 Full list: `~/.config/hypr/hyprland/keybinds.lua` and `~/.config/hypr/variables.lua`.
@@ -137,7 +146,7 @@ Full list: `~/.config/hypr/hyprland/keybinds.lua` and `~/.config/hypr/variables.
 install.sh                       end-to-end installer (steps above)
 scripts/install-caelestia.sh     builds libcava, m3shapes, caelestia-shell, caelestia-cli
 scripts/sync-from-system.sh      copies live configs from this machine back into the repo
-patches/caelestia-shell/         Caelestia patch: hotspot quick toggle, bar icon + popout
+patches/caelestia-shell/         Caelestia patch: hotspot + theme quick toggles, hotspot bar icon + popout
 home/                            copied into ~   (hypr, caelestia, fish, kitty, autostart blockers, nvidia-run,
                                                   hotspot CLI, PipeWire Bluetooth combine)
 system/                          copied into /   (zram, sysctl, logind, autologin, firefox policy,

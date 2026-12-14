@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-12-14
+### Added
+- **Wallpapers**: `wallpapers-import` collects KDE, GNOME (light/dark) and Fedora 40–45 wallpapers (85) into `~/Pictures/Wallpapers/{KDE,GNOME,Fedora}`, converting JPEG XL/SVG
+- **Theme switching**: `theme` CLI (mode / scheme / wallpaper / rotation), `dynamic` scheme by default, wallpaper rotation timer (`wallpaper-rotate.timer`, off by default)
+- **`theme-sync`** (Caelestia theme postHook): Qt via qt6ct, KDE apps via `kdeglobals`, VS Code colours + light/dark theme. Papirus icons and adw-gtk3 installed
+- Quick toggles: Dark mode, Next wallpaper, Auto wallpaper (patch `0001-local-features.patch`, replaces `0001-hotspot-router.patch`). Keybinds `SUPER+SHIFT+W` / `SUPER+ALT+W`, launcher actions
+- From PR #1 (yashasl): fish adds `~/.local/bin` to PATH; wallpaper docs. From PR #2: hide `nvidia-settings -l` autostart on Wayland
+
+### Changed
+- Caelestia's Discord theming turned off (needs `sass` and Vesktop; the official client can't be themed)
+
 ## 2026-12-13
 ### Added
 - Claude Code push-to-talk on the **right** mouse button (hold > 250 ms in a kitty window running `claude` = hold Space). It was on the left button at first, which got in the way of selecting text. kitty discards right-button events for apps that capture the mouse, so Claude Code's right-click paste no longer fires
