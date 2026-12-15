@@ -106,3 +106,12 @@ hl.bind("SUPER + SHIFT + A", hl.dsp.exec_cmd("look-panel"))
 hl.bind("SUPER + H", hl.dsp.exec_cmd("minimize"))
 hl.bind("SUPER + CTRL + H", hl.dsp.exec_cmd("minimize last"))
 hl.bind("SUPER + ALT + H", hl.dsp.exec_cmd("minimize menu"))
+
+-- External screens: mirror the laptop panel (screen sharing over HDMI) or extend the desktop.
+-- Mode comes from `display-mode mirror|extend|toggle` (quick toggle "Mirror screen" in the sidebar).
+-- As the catch-all rule, it also applies to screens plugged in later and survives reloads.
+local display_state = os.getenv("HOME") .. "/.local/state/caelestia/display"
+if (read_file(display_state) or ""):match("^mirror") then
+    hl.monitor({ output = "", mode = "preferred", position = "auto", scale = 1, mirror = "eDP-1" })
+end
+hl.bind("SUPER + SHIFT + P", hl.dsp.exec_cmd("display-mode toggle"))

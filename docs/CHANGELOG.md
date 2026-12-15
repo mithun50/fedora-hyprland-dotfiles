@@ -2,6 +2,7 @@
 
 ## 2026-12-15
 ### Added
+- **Mirror the screen over HDMI**: `display-mode mirror|extend|toggle`, a *screen* quick toggle in the sidebar and `SUPER+SHIFT+P`. The mode is saved in `~/.local/state/caelestia/display` and read by `hypr-user.lua`, so it applies to screens plugged in later and survives reloads
 - **Kali Linux support** (`scripts/install-kali.sh`, `kali/`, docs/KALI.md): Hyprland 0.57 + Caelestia (patched) on Kali Rolling for an ASUS V16 (RTX 5050): NVIDIA 620 open from NVIDIA's repo (pinned), Intel-first hybrid session, battery/animation/RAM tuning, USB-stick friendly (no disk swap, noatime, journal cap)
 - Kali: Intel fallbacks when NVIDIA misbehaves: automatic (driver missing, or Hyprland crashes within 20 s), a "Hyprland (Intel only)" login session, and a GRUB "Intel graphics only" entry that blacklists the NVIDIA modules
 - `fanctl` supports ASUS (`asus-wmi`) and finds the NVIDIA GPU by vendor; `wallpapers-import` adds a Kali folder and decodes JPEG XL with `djxl` when ImageMagick can't; hotspot auto-detects the Wi-Fi interface; `nvidia-run` selects NVIDIA EGL

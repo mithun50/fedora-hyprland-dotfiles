@@ -49,6 +49,18 @@ Qt/KDE apps (Dolphin…) pick up new colours when reopened. VS Code updates live
 
 Restored windows come back to the workspace you're on.
 
+### External screen (HDMI): mirror or extend
+
+By default Hyprland *extends* the desktop, so a projector or TV shows only an empty workspace with the wallpaper. To show the same picture as the laptop (screen sharing, presentations):
+
+| Want to… | Do |
+|---|---|
+| Show the laptop screen on HDMI | Sidebar → Quick toggles → **screen icon** (lit = mirroring), or `SUPER+SHIFT+P`, or `display-mode mirror` |
+| Use it as a second desktop again | Same toggle, or `display-mode extend` |
+| Check the mode | `display-mode status` |
+
+The choice is remembered, survives config reloads, and applies to screens you plug in later. The external screen shows the laptop picture scaled to fit, so the laptop's 1920x1080 at 144 Hz still works next to a 60 Hz TV.
+
 ### Scaling
 125% is set in `hypr-user.lua` (`hl.monitor({ output = "eDP-1", …, scale = 1.25 })`). Use `1.5` for bigger, `1` for native.
 

@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+# display-mode - how external screens (HDMI/USB-C) behave next to the laptop panel.
+#   display-mode mirror     external screens show the same picture as the laptop (screen sharing)
+#   display-mode extend     external screens are extra desktop space (Hyprland default)
+#   display-mode toggle     switch between the two
+#   display-mode status     print the mode (mirror|extend) and connected external screens
+# The mode is kept in ~/.local/state/caelestia/display; hypr-user.lua reads it, so it
+# survives config reloads and applies to screens plugged in later.
+set -euo pipefail
+STATE="${XDG_STATE_HOME:-$HOME/.local/state}/caelestia/display"
+mkdir -p "$(dirname "$STATE")"
+
+internal() { hyprctl monitors all -j | jq -r '[.[] | select(.name | test("^(eDP|LVDS|DSI)"))][0].name // "eDP-1"'; }
+externals() { hyprctl monitors all -j | jq -r '.[] | select(.name | test("^(eDP|LVDS|DSI)") | not) | .name'; }
+mode() { [[ -f $STATE ]] && cat "$STATE" || echo extend; }
+
+apply() {
+  local m="$1" panel ext
+  panel="$(internal)"
+  echo "$m" > "$STATE"
+  for ext in $(externals); do
+    if [[ $m == mirror ]]; then
+      hyprctl eval "hl.monitor({ output = \"$ext\", mode = \"preferred\", position = \"auto\", scale = 1, mirror = \"$panel\" })" >/dev/null
+    else
+      hyprctl eval "hl.monitor({ output = \"$ext\", mode = \"preferred\", position = \"auto\", scale = 1 })" >/dev/null
+    fi
+  done
+  local n; n="$(externals | wc -l)"
+  if [[ $m == mirror ]]; then msg="Mirroring the laptop screen"; else msg="Extended desktop"; fi
+  [[ $n -eq 0 ]] && msg="$msg (no external screen connected yet)"
+  notify-send -a Display -i video-display "Display" "$msg" 2>/dev/null || true
+  echo "$msg"
+}
+
+case "${1:-status}" in
+  mirror|extend) apply "$1" ;;
+  toggle) if [[ $(mode) == mirror ]]; then apply extend; else apply mirror; fi ;;
+  status) echo "mode: $(mode)"; echo "external: $(externals | paste -sd' ' -)" ;;
+  get) mode ;;
+  *) sed -n '2,8p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
+esac

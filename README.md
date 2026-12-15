@@ -44,6 +44,9 @@ Wallpapers: Caelestia doesn't ship any. The shell lists whatever is in `~/Pictur
 ### Minimise
 Hyprland has no minimise, so `minimize` moves windows to a hidden workspace (`special:minimized`). `SUPER+H` minimises, `SUPER+CTRL+H` brings back the last one, `SUPER+ALT+H` opens a picker (fuzzel). A **bar icon with a count** appears while anything is minimised; hover it to see the list, click a window to restore it, or *Restore all*.
 
+### Mirror the screen over HDMI
+Hyprland extends the desktop onto an external screen, so a TV or projector only shows an empty workspace. The **screen** quick toggle (or `SUPER+SHIFT+P`, or `display-mode mirror|extend|toggle`) switches HDMI to mirror the laptop panel and back. The mode is saved and applies to screens plugged in later.
+
 ### Themes & wallpapers
 **Appearance app** (`SUPER+SHIFT+A`, launcher **Appearance** or `>appearance`):
 - **Wallpapers**: thumbnail grid of every folder, filter (All / KDE / GNOME / Fedora / Custom) and search, click to set, Random, *Add images…* (copied to `Custom/`)
@@ -157,6 +160,7 @@ Caelestia shows only one GPU, and its generic probe reads `gpu_busy_percent` (AM
 | `SUPER+H` | Minimise window | `SUPER+CTRL+H` | Restore last minimised |
 | `SUPER+ALT+H` | Pick a minimised window | `SUPER+,` | Tab group (windows as tabs) |
 | `SUPER+ALT+W` | Light / dark mode | `SUPER+SHIFT+A` | Appearance (wallpapers & themes) |
+| `SUPER+SHIFT+P` | Mirror / extend external screen | | |
 | Hold right mouse (in Claude Code) | Push-to-talk, same as holding Space | | |
 
 Full list: `~/.config/hypr/hyprland/keybinds.lua` and `~/.config/hypr/variables.lua`.
@@ -172,7 +176,7 @@ scripts/sync-from-system.sh      copies live configs from this machine back into
 scripts/install-kali.sh          same desktop on Kali Linux (NVIDIA 620 open, apt, Debian names)
 kali/                            Kali/ASUS overrides (hypr-user/vars, GPU udev names, session, fan rule)
 patches/caelestia-shell/         Caelestia patch: hotspot + theme quick toggles, hotspot bar icon + popout,
-                                 Cooling tab, Intel iGPU card in Performance, minimised-windows icon + popout
+                                 Cooling tab, Intel iGPU card in Performance, minimised-windows icon + popout, mirror-screen toggle
 home/                            copied into ~   (hypr, caelestia, fish, kitty, autostart blockers, nvidia-run,
                                                   hotspot CLI, PipeWire Bluetooth combine)
 system/                          copied into /   (zram, sysctl, logind, autologin, firefox policy,

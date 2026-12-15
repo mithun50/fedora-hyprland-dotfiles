@@ -307,6 +307,10 @@
                 "enabled": true
             },
             {
+                "id": "mirrorScreen",
+                "enabled": true
+            },
+            {
                 "id": "mic",
                 "enabled": true
             },

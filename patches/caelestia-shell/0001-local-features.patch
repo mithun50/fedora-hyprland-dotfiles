@@ -901,10 +901,10 @@ index 00000000..30b30d34
 +    }
 +}
 diff --git a/modules/utilities/cards/Toggles.qml b/modules/utilities/cards/Toggles.qml
-index 6cf1669c..a9d7a09b 100644
+index 6cf1669c..9a6fe1fa 100644
 --- a/modules/utilities/cards/Toggles.qml
 +++ b/modules/utilities/cards/Toggles.qml
-@@ -109,6 +109,53 @@ StyledRect {
+@@ -109,6 +109,62 @@ StyledRect {
                          }
                      }
                  }
@@ -915,6 +915,15 @@ index 6cf1669c..a9d7a09b 100644
 +                        checked: Hotspot.active
 +                        enabled: !Hotspot.busy
 +                        onClicked: Hotspot.toggle()
++                    }
++                }
++                DelegateChoice {
++                    roleValue: "mirrorScreen"
++                    delegate: Toggle {
++                        icon: Display.mirroring ? "screen_share" : "desktop_windows"
++                        checked: Display.mirroring
++                        enabled: !Display.busy
++                        onClicked: Display.toggle()
 +                    }
 +                }
 +                DelegateChoice {
@@ -958,6 +967,58 @@ index 6cf1669c..a9d7a09b 100644
                  DelegateChoice {
                      roleValue: "settings"
                      delegate: Toggle {
+diff --git a/services/Display.qml b/services/Display.qml
+new file mode 100644
+index 00000000..f95ea5b3
+--- /dev/null
++++ b/services/Display.qml
+@@ -0,0 +1,46 @@
++pragma Singleton
++
++import QtQuick
++import Quickshell
++import Quickshell.Io
++
++// External screen mode (mirror the laptop panel / extend the desktop), via the
++// `display-mode` CLI (fedora-hyprland-dotfiles). State: ~/.local/state/caelestia/display.
++Singleton {
++    id: root
++
++    property bool mirroring: false
++    readonly property bool busy: setProc.running
++
++    function setMirror(on: bool): void {
++        if (setProc.running)
++            return;
++        root.mirroring = on;
++        setProc.command = ["display-mode", on ? "mirror" : "extend"];
++        setProc.running = true;
++    }
++
++    function toggle(): void {
++        setMirror(!mirroring);
++    }
++
++    Process {
++        id: setProc
++
++        onExited: stateFile.reload()
++    }
++
++    FileView {
++        id: stateFile
++
++        path: `${Quickshell.env("HOME")}/.local/state/caelestia/display`
++        watchChanges: true
++        printErrors: false
++        onFileChanged: reload()
++        onLoaded: {
++            if (!setProc.running)
++                root.mirroring = text().trim() === "mirror";
++        }
++        onLoadFailed: root.mirroring = false
++    }
++}
 diff --git a/services/Hotspot.qml b/services/Hotspot.qml
 new file mode 100644
 index 00000000..77bc46ee
