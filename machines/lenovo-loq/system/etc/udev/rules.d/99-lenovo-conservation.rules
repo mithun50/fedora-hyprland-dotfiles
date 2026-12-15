@@ -1,0 +1,3 @@
+# Lenovo (ideapad_acpi): let wheel users switch battery conservation mode (stop charging at ~80%)
+# without sudo, for `battery-care`.
+ACTION=="add", SUBSYSTEM=="platform", DRIVER=="ideapad_acpi", RUN+="/bin/sh -c 'chgrp wheel /sys%p/conservation_mode && chmod g+w /sys%p/conservation_mode'"

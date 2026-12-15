@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+# power-display - laptop panel refresh rate follows the charger:
+#   on battery -> 60 Hz, charger connected -> the panel's top rate (144 Hz).
+# On the Lenovo LOQ 15ARP9 (Ryzen 5 7235HS, no iGPU) the RTX 3050 drives the
+# panel itself and can't power off, so fewer frames per second is the biggest GPU
+# saving on battery. Keeps the current resolution, position and scale.
+# Re-applies after Hyprland config reloads (hyprland-gui.lua sets 144 Hz again).
+#   power-display          run as a daemon (power-display.service)
+#   power-display apply    apply once now
+set -uo pipefail
+
+OUT="${POWER_DISPLAY_OUTPUT:-eDP-1}"
+BAT_HZ="${POWER_DISPLAY_BATTERY_HZ:-60}"
+
+on_ac() {
+  local ps; for ps in /sys/class/power_supply/*; do
+    [[ "$(cat "$ps/type" 2>/dev/null)" == Mains && "$(cat "$ps/online" 2>/dev/null)" == 1 ]] && return 0
+  done; return 1
+}
+
+apply() {
+  local info w h x y scale cur top want
+  info="$(hyprctl monitors all -j 2>/dev/null | python3 -c '
+import json, sys, re
+for m in json.load(sys.stdin):
+    if m["name"] == sys.argv[1]:
+        pre = "%dx%d@" % (m["width"], m["height"])
+        rates = [float(re.search(r"@([\d.]+)", a).group(1)) for a in m["availableModes"] if a.startswith(pre)]
+        print(m["width"], m["height"], m["x"], m["y"], m["scale"], round(m["refreshRate"]), round(max(rates or [m["refreshRate"]])))
+' "$OUT")" || return 0
+  [[ -n $info ]] || return 0
+  read -r w h x y scale cur top <<<"$info"
+  if on_ac; then want=$top; else want=$BAT_HZ; fi
+  (( want > top )) && want=$top
+  [[ $cur == "$want" ]] && return 0
+  hyprctl eval "hl.monitor({ output = \"$OUT\", mode = \"${w}x${h}@${want}\", position = \"${x}x${y}\", scale = $scale })" >/dev/null
+  logger -t power-display "$OUT ${cur}Hz -> ${want}Hz ($(on_ac && echo AC || echo battery))"
+}
+
+[[ "${1:-}" == apply ]] && { apply; exit 0; }
+
+apply
+SOCK="$XDG_RUNTIME_DIR/hypr/$HYPRLAND_INSTANCE_SIGNATURE/.socket2.sock"
+{
+  upower --monitor &                                   # charger plugged / unplugged
+  socat -u "UNIX-CONNECT:$SOCK" - 2>/dev/null &        # Hyprland events
+  wait
+} | while read -r line; do
+  case "$line" in
+    *line_power*|*ACAD*|configreloaded*|monitoradded*) sleep 1; apply ;;
+  esac
+done

@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-15 (Lenovo LOQ)
+### Added
+- **Machine profiles**: `scripts/machine.sh` detects the laptop from DMI (`hp` by default, `lenovo-loq` for the Lenovo LOQ 15ARP9). `install.sh` installs `home/` + `system/` minus `machines/<name>/skip`, with `machines/<name>/home` and `system` on top; `INTEL_GPU`, `AUTOLOGIN` and `USER_SERVICES` come from `machines/<name>/machine.conf`. `sync-from-system.sh` keeps a machine's own files in its folder
+- `hypr-machine.lua`: per-laptop Hyprland settings (GPU env, lock at startup), loaded by `hypr-user.lua`. The HP's settings moved there unchanged
+- **Lenovo LOQ 15ARP9**: NVIDIA-only VA-API/GLX env, no auto-login, `power-display` (60 Hz on battery), `battery-care` (conservation mode) + udev rule; skips the rtw89, i915 and HP fan files
+- `fanctl`: Ryzen CPU temperature (`k10temp` Tctl), read-only fan RPM from `acpi_fan`, `fanControl` in the JSON. The Cooling tab explains firmware-run fans when there's no HP fan control
+- CI: syntax + shellcheck for the machine scripts, and a check that every skip-list path exists
+
 ## 2026-12-15
 ### Added
 - **Mirror the screen over HDMI**: `display-mode mirror|extend|toggle`, a *screen* quick toggle in the sidebar and `SUPER+SHIFT+P`. The mode is saved in `~/.local/state/caelestia/display` and read by `hypr-user.lua`, so it applies to screens plugged in later and survives reloads

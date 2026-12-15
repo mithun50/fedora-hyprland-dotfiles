@@ -3,21 +3,21 @@
 -- Qt theme: Caelestia's default "qtengine" isn't packaged on Fedora
 hl.env("QT_QPA_PLATFORMTHEME", "qt6ct")
 
--- NVIDIA hybrid laptop (Intel iGPU drives the panel, RTX 4050 renders on demand).
--- Keep Hyprland on the Intel GPU for battery life; run games/apps on NVIDIA with `nvidia-run <app>`.
 hl.env("NVD_BACKEND", "direct")
 hl.env("ELECTRON_OZONE_PLATFORM_HINT", "auto")
+
+-- Per-laptop settings (GPU env, lock at startup): ~/.config/caelestia/hypr-machine.lua.
+-- install.sh puts the right one there: home/ (HP, the default) or machines/<name>/home/.
+local machine_cfg = io.open(os.getenv("HOME") .. "/.config/caelestia/hypr-machine.lua")
+if machine_cfg then
+    machine_cfg:close()
+    require("hypr-machine")
+end
 
 -- Performance: let fullscreen games bypass the compositor
 hl.config({
     render = { direct_scanout = 2 },
 })
-
--- Auto-login is enabled in /etc/plasmalogin.conf.d/10-autologin.conf,
--- so lock with Caelestia as soon as the shell is up after boot.
-hl.on("hyprland.start", function()
-    hl.exec_cmd("sh -c 'for i in $(seq 60); do caelestia shell lock lock 2>/dev/null && break; sleep 0.25; done'")
-end)
 
 -- Windows-style 125% scaling for the 15.6" 1080p laptop panel (everything 25% bigger)
 hl.monitor({

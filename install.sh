@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 # Fedora + Hyprland + Caelestia — end-to-end setup
-# Target: Fedora 45, Intel iGPU + NVIDIA RTX (hybrid laptop), LUKS + btrfs.
+# Target: Fedora 45 on an NVIDIA RTX laptop. The machine is detected (scripts/machine.sh):
+#   hp          HP, Intel iGPU + RTX 4050 (hybrid), LUKS + btrfs   -> home/ + system/ as they are
+#   lenovo-loq  Lenovo LOQ 15ARP9, Ryzen (no iGPU) + RTX 3050      -> plus machines/lenovo-loq/
+# Force one with MACHINE=<name> ./install.sh
 #
 # Usage:
 #   ./install.sh            # everything, in order
@@ -13,6 +16,14 @@ set -euo pipefail
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 FEDORA="$(rpm -E %fedora)"
+
+# Machine profile: machines/<name>/{machine.conf,skip,home/,system/}. "hp" uses the defaults.
+source "$REPO/scripts/machine.sh"
+MACHINE="$(detect_machine)"
+MDIR="$REPO/machines/$MACHINE"
+INTEL_GPU=1; AUTOLOGIN=1; USER_SERVICES=""; DESCRIPTION="HP, Intel iGPU + NVIDIA RTX 4050"
+# shellcheck source=/dev/null
+[[ -f "$MDIR/machine.conf" ]] && source "$MDIR/machine.conf"
 ALL_STEPS=(repos packages nvidia fonts caelestia system home dev apps wallpapers git)
 
 log()  { printf '\n\033[1;36m==> %s\033[0m\n' "$*"; }
@@ -21,6 +32,22 @@ warn() { printf '\033[1;33m!! %s\033[0m\n' "$*"; }
 [[ $EUID -ne 0 ]] || { echo "Run as your normal user, not root."; exit 1; }
 grep -q '^ID=fedora' /etc/os-release || { echo "This script targets Fedora."; exit 1; }
 sudo -v
+printf '\033[1;36m==> Machine: %s (%s)\033[0m\n' "$MACHINE" "$DESCRIPTION"
+
+# Paths (relative to the repo) that this machine doesn't install
+skipped() { [[ -f "$MDIR/skip" ]] && grep -v '^\s*#' "$MDIR/skip" | grep -xF "$1" >/dev/null; }
+# Files of one tree (home or system): the shared ones minus skipped, then the machine's own on top.
+# Prints "<source path><TAB><relative path>".
+tree_files() {
+  local t="$1" f
+  ( cd "$REPO/$t" && find . -type f ) | while read -r f; do
+    f="${f#./}"; skipped "$t/$f" || [[ -f "$MDIR/$t/$f" ]] || printf '%s\t%s\n' "$REPO/$t/$f" "$f"
+  done
+  [[ -d "$MDIR/$t" ]] && ( cd "$MDIR/$t" && find . -type f ) | while read -r f; do
+    f="${f#./}"; printf '%s\t%s\n' "$MDIR/$t/$f" "$f"
+  done
+  return 0
+}
 
 # ---------------------------------------------------------------------------
 step_repos() {
@@ -64,8 +91,9 @@ PKGS_SYSTEM=(
   papirus-icon-theme adw-gtk3-theme ImageMagick gnome-backgrounds
   f40-backgrounds-base f41-backgrounds-base f42-backgrounds-base f43-backgrounds-base f44-backgrounds-base f45-backgrounds-base
   tuned tuned-ppd thermald
-  ffmpeg libva-nvidia-driver intel-media-driver libva-utils vulkan-tools mesa-demos
+  ffmpeg libva-nvidia-driver libva-utils vulkan-tools mesa-demos
 )
+[[ $INTEL_GPU == 1 ]] && PKGS_SYSTEM+=(intel-media-driver)
 PKGS_SHELL=(
   fish starship eza zoxide direnv fzf lazygit bat ripgrep fd-find tldr duf ncdu btop fastfetch
 )
@@ -97,8 +125,10 @@ step_nvidia() {
   done
   sudo systemctl enable nvidia-suspend.service nvidia-hibernate.service nvidia-resume.service nvidia-powerd.service
 
-  log "Kernel args: disable Intel Panel Self Refresh (black screen after resume)"
-  sudo grubby --update-kernel=ALL --args="i915.enable_psr=0"
+  if [[ $INTEL_GPU == 1 ]]; then
+    log "Kernel args: disable Intel Panel Self Refresh (black screen after resume)"
+    sudo grubby --update-kernel=ALL --args="i915.enable_psr=0"
+  fi
 }
 
 # ---------------------------------------------------------------------------
@@ -130,13 +160,12 @@ step_caelestia() {
 
 # ---------------------------------------------------------------------------
 step_system() {
-  log "System config files -> /"
-  ( cd "$REPO/system" && find . -type f ) | while read -r f; do
-    dst="/${f#./}"
-    mode=644; [[ -x "$REPO/system/$f" ]] && mode=755
-    sudo install -Dm"$mode" "$REPO/system/$f" "$dst"
+  log "System config files -> / ($MACHINE)"
+  tree_files system | while IFS=$'\t' read -r src f; do
+    mode=644; [[ -x "$src" ]] && mode=755
+    sudo install -Dm"$mode" "$src" "/$f"
   done
-  sudo sed -i "s/@USER@/$USER/" /etc/plasmalogin.conf.d/10-autologin.conf
+  [[ $AUTOLOGIN == 1 ]] && sudo sed -i "s/@USER@/$USER/" /etc/plasmalogin.conf.d/10-autologin.conf
   sudo restorecon -R /etc /usr/local/bin /usr/lib/systemd/system-sleep >/dev/null 2>&1 || true
 
   log "Apply: sysctl, zram, udev, tmpfiles, logind"
@@ -179,12 +208,13 @@ step_system() {
 
 # ---------------------------------------------------------------------------
 step_home() {
-  log "Home config files -> ~ (existing files backed up)"
+  log "Home config files -> ~ ($MACHINE, existing files backed up)"
   local BK="$HOME/.dotfiles-backup-$(date +%Y%m%d-%H%M%S)"
-  ( cd "$REPO/home" && find . -type f ! -name '.bashrc.flutter-android' ) | while read -r f; do
-    src="$REPO/home/$f"; dst="$HOME/${f#./}"
+  tree_files home | while IFS=$'\t' read -r src f; do
+    [[ $f == .bashrc.flutter-android ]] && continue
+    dst="$HOME/$f"
     if [[ -e "$dst" ]] && ! cmp -s "$src" "$dst"; then
-      mkdir -p "$BK/$(dirname "${f#./}")"; cp -a "$dst" "$BK/${f#./}"
+      mkdir -p "$BK/$(dirname "$f")"; cp -a "$dst" "$BK/$f"
     fi
     install -Dm"$([[ -x "$src" ]] && echo 755 || echo 644)" "$src" "$dst"
   done
@@ -196,6 +226,11 @@ step_home() {
   [[ "$(getent passwd "$USER" | cut -d: -f7)" == /usr/bin/fish ]] || sudo usermod -s /usr/bin/fish "$USER"
 
   systemctl --user mask kunifiedpush-distributor.service 2>/dev/null || true
+  if [[ -n $USER_SERVICES ]]; then
+    systemctl --user daemon-reload 2>/dev/null || true
+    # shellcheck disable=SC2086
+    systemctl --user enable $USER_SERVICES 2>/dev/null || true
+  fi
   command -v hyprctl >/dev/null && hyprctl reload >/dev/null 2>&1 || true
 }
 
@@ -315,4 +350,4 @@ for s in "${steps[@]}"; do
   "step_$s"
 done
 
-log "Done. Reboot to load the NVIDIA driver, kernel args, autologin and lid settings."
+log "Done ($MACHINE). Reboot to load the NVIDIA driver, kernel args, autologin and lid settings."

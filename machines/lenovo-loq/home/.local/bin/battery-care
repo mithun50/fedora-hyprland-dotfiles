@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# battery-care - Lenovo battery conservation mode (ideapad_acpi): stop charging at ~80%
+# to make the battery last longer. Turn it off before a trip to charge to 100%.
+#   battery-care              status
+#   battery-care on|off|toggle
+set -uo pipefail
+
+F="$(ls /sys/bus/platform/drivers/ideapad_acpi/*/conservation_mode 2>/dev/null | head -1)"
+[[ -n $F ]] || { echo "No Lenovo conservation mode on this laptop (ideapad_acpi)" >&2; exit 1; }
+B="$(ls -d /sys/class/power_supply/BAT* 2>/dev/null | head -1)"
+
+status() {
+  local m; m="$(cat "$F")"
+  printf 'Conservation  %s\nBattery       %s%% (%s)\n' \
+    "$([[ $m == 1 ]] && echo 'on (stops at ~80%)' || echo 'off (charges to 100%)')" \
+    "$(cat "$B/capacity" 2>/dev/null)" "$(cat "$B/status" 2>/dev/null)"
+}
+set_mode() {
+  if [[ -w $F ]]; then echo "$1" > "$F"; else echo "$1" | sudo tee "$F" >/dev/null; fi
+  notify-send -a battery-care "Battery conservation $([[ $1 == 1 ]] && echo on || echo off)" \
+    "$([[ $1 == 1 ]] && echo 'Charging stops at about 80%' || echo 'Charging to 100%')" 2>/dev/null || true
+  status
+}
+
+case "${1:-status}" in
+  status) status ;;
+  on)     set_mode 1 ;;
+  off)    set_mode 0 ;;
+  toggle) [[ "$(cat "$F")" == 1 ]] && set_mode 0 || set_mode 1 ;;
+  -h|--help|help) sed -n '2,6p' "$0" | sed 's/^# \{0,1\}//' ;;
+  *) echo "battery-care on|off|toggle|status" >&2; exit 1 ;;
+esac

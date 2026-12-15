@@ -2,6 +2,8 @@
 
 My Fedora 45 + Hyprland + [Caelestia](https://github.com/caelestia-dots/shell) setup for a hybrid **Intel + NVIDIA RTX 4050** laptop (HP, 15.6" 1080p 144 Hz, LUKS + btrfs). The repo includes the configs and an install script that rebuilds the whole machine from a fresh Fedora install.
 
+It also supports a **Lenovo LOQ 15ARP9** (Ryzen 5 7235HS + RTX 3050). `install.sh` detects the laptop and applies the right settings; see [Machines](#machines-hp-and-lenovo-loq).
+
 ```bash
 git clone https://github.com/mithun50/fedora-hyprland-dotfiles.git
 cd fedora-hyprland-dotfiles
@@ -167,6 +169,31 @@ Full list: `~/.config/hypr/hyprland/keybinds.lua` and `~/.config/hypr/variables.
 
 ---
 
+## Machines: HP and Lenovo LOQ
+
+`install.sh` and `sync-from-system.sh` detect the laptop from DMI (`scripts/machine.sh`, override with `MACHINE=<name>`):
+
+| Machine | Detected as | What gets installed |
+|---|---|---|
+| HP, Intel iGPU + RTX 4050, LUKS | `hp` (the default) | `home/` and `system/` as they are |
+| Lenovo LOQ 15ARP9 (83JC), Ryzen 5 7235HS + RTX 3050 6GB, MT7921 Wi-Fi, no LUKS | `lenovo-loq` | the same, minus the paths in `machines/lenovo-loq/skip`, plus `machines/lenovo-loq/home` and `machines/lenovo-loq/system` on top |
+
+Per-machine Hyprland settings live in `~/.config/caelestia/hypr-machine.lua`, loaded by `hypr-user.lua`.
+
+### Lenovo LOQ 15ARP9: what's different
+
+| | HP | Lenovo LOQ |
+|---|---|---|
+| GPU | Intel iGPU drives the panel, RTX on demand (`nvidia-run`) | **No iGPU**: the RTX 3050 drives the panel and renders everything, so it can't power off. VA-API and GLX point at NVIDIA (`hypr-machine.lua`); `intel-media-driver` and `i915.enable_psr=0` are skipped |
+| Battery | | `power-display.service`: panel at **60 Hz on battery**, 144 Hz on the charger (and again after a Hyprland reload). Fewer frames is the biggest GPU saving when the RTX can't sleep (measured: P5 at 5.7 W to P8 at 4.6 W) |
+| Battery health | | `battery-care` (on / off / toggle): Lenovo conservation mode, stops charging at ~80%. A udev rule lets `wheel` switch it without sudo |
+| Fans | `hp-wmi`: Auto / Max | The firmware runs the fan from the power profile (Fn+Q, or the Cooling tab's profile buttons). `fanctl` and the Cooling tab show the fan RPM (`acpi_fan`) and the Ryzen temperature (`k10temp`); the Auto/Max buttons stay disabled |
+| Wi-Fi | Realtek rtw89: power saving off, module options | MediaTek MT7921: works with power saving on, so the rtw89 files are skipped. Hotspot + Wi-Fi at the same time works (AP + managed on one channel) |
+| Login | Auto-login, then Caelestia locks (LUKS protects boot) | Normal login screen (no disk encryption), no lock at startup |
+| Sleep | Black screen after resume (i915 eDP) | `s2idle` didn't come back once (TROUBLESHOOTING #16), so the lid still **locks** instead of suspending; the i915 resume hook is skipped |
+
+---
+
 ## Layout
 
 ```
@@ -177,6 +204,8 @@ scripts/install-kali.sh          same desktop on Kali Linux (NVIDIA 620 open, ap
 kali/                            Kali/ASUS overrides (hypr-user/vars, GPU udev names, session, fan rule)
 patches/caelestia-shell/         Caelestia patch: hotspot + theme quick toggles, hotspot bar icon + popout,
                                  Cooling tab, Intel iGPU card in Performance, minimised-windows icon + popout, mirror-screen toggle
+scripts/machine.sh               detects the laptop (hp | lenovo-loq)
+machines/lenovo-loq/             Lenovo LOQ profile: machine.conf, skip list, home/ and system/ overlays
 home/                            copied into ~   (hypr, caelestia, fish, kitty, autostart blockers, nvidia-run,
                                                   hotspot CLI, PipeWire Bluetooth combine)
 system/                          copied into /   (zram, sysctl, logind, autologin, firefox policy,
@@ -194,6 +223,7 @@ Changed something on the laptop (for example in hyprmod, `hypr-user.lua` or `she
 ```bash
 cd ~/fedora-hyprland-dotfiles
 ./scripts/sync-from-system.sh   # copies live configs in and refuses to continue if it spots a secret
+                                 # (on the Lenovo, its own files go to machines/lenovo-loq/; home/ and system/ keep the HP versions)
 git diff                         # review
 git commit -am "update configs" && git push
 ```
@@ -201,4 +231,4 @@ git commit -am "update configs" && git push
 ## Notes
 - Contains no passwords or Wi-Fi keys. Set those up on each machine (the hotspot gets a random password at install; change it with `hotspot on <name> <password>`).
 - `system/etc/plasmalogin.conf.d/10-autologin.conf` uses `@USER@`, which `install.sh` replaces with your username.
-- Avoid **Suspend** in the power menu on this laptop, because of the eDP issue above. Lock / Shutdown / Reboot are fine.
+- Avoid **Suspend** in the power menu on this laptop, because of the eDP issue above. Lock / Shutdown / Reboot are fine. On the Lenovo LOQ, suspend isn't reliable either yet (TROUBLESHOOTING #16).

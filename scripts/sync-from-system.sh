@@ -5,6 +5,12 @@
 set -euo pipefail
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 H="$REPO/home"; S="$REPO/system"
+# shellcheck source=machine.sh
+source "$REPO/scripts/machine.sh"
+MACHINE="$(detect_machine)"; MDIR="$REPO/machines/$MACHINE"
+echo "Machine: $MACHINE"
+# Repo paths this machine doesn't use (machines/<name>/skip)
+skipped() { [[ -f "$MDIR/skip" ]] && grep -v '^\s*#' "$MDIR/skip" | grep -xF "$1" >/dev/null; }
 
 # --- home -------------------------------------------------------------
 mkdir -p "$H/.config/hypr" "$H/.config/caelestia" "$H/.config/fish/conf.d" \
@@ -12,8 +18,8 @@ mkdir -p "$H/.config/hypr" "$H/.config/caelestia" "$H/.config/fish/conf.d" \
          "$H/.config/pipewire/pipewire.conf.d" "$H/.local/share/applications"
 rsync -a --delete --exclude 'scheme/current.lua' "$HOME/.config/hypr/" "$H/.config/hypr/"
 cp "$HOME/.config/hypr/scheme/current.lua" "$H/.config/hypr/scheme/current.lua" 2>/dev/null || true
-for f in hypr-user.lua hypr-vars.lua shell.json user-config.fish; do
-  cp "$HOME/.config/caelestia/$f" "$H/.config/caelestia/$f"
+for f in hypr-user.lua hypr-machine.lua hypr-vars.lua shell.json user-config.fish; do
+  if [[ -f "$HOME/.config/caelestia/$f" ]]; then cp "$HOME/.config/caelestia/$f" "$H/.config/caelestia/$f"; fi
 done
 cp "$HOME/.config/fish/config.fish" "$H/.config/fish/"
 mkdir -p "$H/.config/kitty" && cp "$HOME/.config/kitty/kitty.conf" "$H/.config/kitty/"
@@ -56,22 +62,44 @@ sys_files=(
 )
 # never synced: /etc/hotspot/hotspot.conf (holds the hotspot password)
 for f in "${sys_files[@]}"; do
+  if skipped "system$f"; then continue; fi
   mkdir -p "$S$(dirname "$f")"
   if [[ -r "$f" ]]; then cp "$f" "$S$f"
   elif sudo -n true 2>/dev/null; then sudo cat "$f" > "$S$f"
   else echo "skip (root-only, run 'sudo -v' first to include): $f" >&2; fi
 done
 # autologin: keep the username templated
-mkdir -p "$S/etc/plasmalogin.conf.d"
 AL=/etc/plasmalogin.conf.d/10-autologin.conf
-{ if [[ -r "$AL" ]]; then cat "$AL"; else sudo cat "$AL"; fi; } | sed 's/^User=.*/User=@USER@/' \
-  > "$S/etc/plasmalogin.conf.d/10-autologin.conf"
+if ! skipped "system$AL"; then
+  mkdir -p "$S/etc/plasmalogin.conf.d"
+  { if [[ -r "$AL" ]]; then cat "$AL"; else sudo cat "$AL"; fi; } | sed 's/^User=.*/User=@USER@/' \
+    > "$S/etc/plasmalogin.conf.d/10-autologin.conf"
+fi
 chmod +x "$S/usr/local/bin/power-profile-auto" "$S/usr/lib/systemd/system-sleep/50-hyprland-wake-screen" \
   "$S/usr/local/libexec/hotspot-ap" "$S/usr/local/libexec/sharing-firewall" \
   "$S/etc/NetworkManager/dispatcher.d/50-hotspot-follow"
 
+# --- machine profile (not hp): its own files go to machines/<name>/ ------
+# The shared home/ and system/ keep the HP versions: files this machine overrides or
+# skips are put back from git, and the live copies of its own files go to machines/<name>/.
+if [[ -d "$MDIR" ]]; then
+  restore() { git -C "$REPO" ls-files --error-unmatch "$1" >/dev/null 2>&1 \
+                && git -C "$REPO" checkout -q HEAD -- "$1" || rm -f "$REPO/$1"; }
+  while read -r f; do [[ -n $f ]] && restore "$f"; done < <(grep -v -e '^\s*#' -e '^\s*$' "$MDIR/skip" 2>/dev/null)
+  for t in home system; do
+    [[ -d "$MDIR/$t" ]] || continue
+    while read -r f; do
+      f="${f#./}"; [[ $t == home ]] && live="$HOME/$f" || live="/$f"
+      [[ -e "$REPO/$t/$f" ]] && restore "$t/$f"
+      if [[ -r "$live" ]]; then cp "$live" "$MDIR/$t/$f"
+      elif sudo -n true 2>/dev/null; then sudo cat "$live" > "$MDIR/$t/$f"
+      else echo "skip (not readable): $live" >&2; fi
+    done < <(cd "$MDIR/$t" && find . -type f)
+  done
+fi
+
 # --- safety: refuse to leave secrets in the repo -----------------------
-if grep -rnE 'gho_|ghp_|github_pat_|-----BEGIN [A-Z ]*PRIVATE KEY|^psk=|^PASS=' "$REPO/home" "$REPO/system"; then
+if grep -rnE 'gho_|ghp_|github_pat_|-----BEGIN [A-Z ]*PRIVATE KEY|^psk=|^PASS=' "$REPO/home" "$REPO/system" "$REPO/machines"; then
   echo "!! Possible secret found above — remove it before committing." >&2; exit 1
 fi
 echo "Synced. Review with: git -C \"$REPO\" diff --stat"

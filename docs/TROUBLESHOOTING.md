@@ -181,3 +181,14 @@ Check quickly: `nmcli dev wifi list --rescan yes` (empty = nothing visible or th
 
 The usual fix is to give Hyprland only the Intel GPU (`AQ_DRM_DEVICES`) and force Mesa EGL for desktop apps. **But on this laptop the HDMI port is wired to the NVIDIA GPU** (`card0-HDMI-A-1`), so Intel-only Hyprland would make external monitors stop working. Not applied. A possible middle ground is a "battery mode" that drops the NVIDIA GPU from Hyprland only while no HDMI monitor is plugged in.
 
+## 16. Lenovo LOQ 15ARP9: suspend doesn't come back
+
+**Seen once:** the journal ends at `PM: suspend entry (s2idle)` with no `suspend exit`, and the laptop had to be powered off. That was under KDE, before Hyprland was set up.
+
+**Likely cause:** the RTX 3050 drives the panel (no iGPU), so the NVIDIA driver has to save and restore all display state. `NVreg_PreserveVideoMemoryAllocations=1` is set (from gpu-screen-recorder's `/usr/lib/modprobe.d/gsr-nvidia.conf`), but `NVreg_EnableS0ixPowerManagement` is `0`, and NVIDIA recommends `1` on laptops that only offer s2idle.
+
+**Current setting:** the lid locks instead of suspending (`10-lid-lock.conf`, same as the HP), so nothing depends on suspend.
+
+**To try:** create `/etc/modprobe.d/nvidia-s0ix.conf` with `options nvidia NVreg_EnableS0ixPowerManagement=1 NVreg_TemporaryFilePath=/var/tmp`, run `sudo dracut -f`, reboot, then test with `systemctl suspend` while nothing important is open. Afterwards check `journalctl -b -1 | grep -E "PM: suspend (entry|exit)"`.
+
+**Dual boot clock:** Windows keeps the hardware clock in local time, so Fedora is set to `RTC in local TZ: yes` (`timedatectl`). Early boot log lines can show times 5:30 ahead because of it; that's cosmetic.

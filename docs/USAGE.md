@@ -124,6 +124,21 @@ journalctl -t power-profile-auto -n 5      # recent automatic switches
 ```
 A manual change from Caelestia's toggle holds until the next plug/unplug.
 
+## Lenovo LOQ 15ARP9
+
+Detected automatically (`scripts/machine.sh` prints `lenovo-loq`). Things that only exist there:
+
+```bash
+battery-care              # conservation mode on/off and battery level
+battery-care off          # charge to 100% (before a trip)
+battery-care on           # stop at ~80% (better for the battery when mostly plugged in)
+power-display apply       # set the panel rate for the charger state now (60 Hz on battery, 144 Hz on AC)
+journalctl --user -t power-display              # what it changed and when
+systemctl --user disable --now power-display    # keep 144 Hz on battery
+```
+
+Fn+Q cycles the power profile (quiet / balanced / performance), and the fan follows it. The RTX 3050 can't power off on this laptop (no iGPU), so on battery: lower the brightness, let it drop to 60 Hz (automatic), and close GPU-heavy apps like Discord when you're not using them.
+
 ## Cooling / fans
 
 Open the dashboard (top drawer) → **Cooling** tab: fan RPM, temperatures, **Auto / Max** fan mode and **Quiet / Balanced / Performance** profile.

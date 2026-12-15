@@ -36,6 +36,9 @@ jobs:
           bash -n scripts/install-kali.sh
           sh -n kali/system/usr/local/bin/hyprland-session
           sh -n kali/system/etc/grub.d/42_intel_graphics_only
+          bash -n scripts/machine.sh
+          for f in machines/*/home/.local/bin/*; do bash -n "$f"; done
+          for f in machines/*/machine.conf; do bash -n "$f"; done
 
       - name: shellcheck
         run: |
@@ -45,7 +48,8 @@ jobs:
             home/.local/bin/nvidia-run \
             system/usr/local/libexec/hotspot-ap system/usr/local/libexec/sharing-firewall home/.local/bin/hotspot \
             home/.local/bin/theme home/.local/bin/wallpapers-import home/.local/bin/fanctl home/.local/bin/minimize home/.local/bin/display-mode \
-            scripts/install-kali.sh kali/system/usr/local/bin/hyprland-session
+            scripts/install-kali.sh kali/system/usr/local/bin/hyprland-session \
+            machines/*/home/.local/bin/*
 
       - name: fish syntax
         run: |
@@ -53,6 +57,16 @@ jobs:
                    home/.config/fish/functions/*.fish home/.config/caelestia/user-config.fish; do
             fish -n "$f"
           done
+
+      - name: Machine profiles
+        run: |
+          # every path in a skip list must exist in the shared tree
+          for m in machines/*/; do
+            grep -v -e '^\s*#' -e '^\s*$' "$m/skip" | while read -r f; do
+              [ -e "$f" ] || { echo "::error::$m/skip lists missing $f"; exit 1; }
+            done
+          done
+          [ "$(MACHINE= bash scripts/machine.sh)" = hp ]   # no DMI on the runner -> default
 
       - name: JSON valid
         run: |

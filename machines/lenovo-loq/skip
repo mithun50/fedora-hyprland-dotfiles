@@ -1,0 +1,12 @@
+# Files from home/ and system/ that install.sh does NOT install on the Lenovo LOQ 15ARP9.
+# One path per line, relative to the repo root. Files in machines/lenovo-loq/ are installed on top.
+
+# Realtek rtw89 Wi-Fi workarounds: this laptop has a MediaTek MT7921, which keeps power saving on
+system/etc/modprobe.d/rtw89.conf
+system/etc/NetworkManager/conf.d/20-wifi-powersave-off.conf
+# Intel eDP black-screen-after-resume fix: no Intel GPU here
+system/usr/lib/systemd/system-sleep/50-hyprland-wake-screen
+# Auto-login: the disk isn't encrypted, so the login screen is the only lock at boot
+system/etc/plasmalogin.conf.d/10-autologin.conf
+# HP fan control (hp-wmi): the LOQ's firmware runs the fan from the power profile
+system/etc/udev/rules.d/99-hp-fan-control.rules
