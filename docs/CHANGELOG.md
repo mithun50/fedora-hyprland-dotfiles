@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-15
+### Added
+- **Minimise**: `minimize` script (hidden `special:minimized` workspace), `SUPER+H` / `SUPER+CTRL+H` / `SUPER+ALT+H`, left-bar icon with count (hidden when empty) and a popout to restore windows or *Restore all*
+
 ## 2026-12-14
 ### Fixed
 - **Auto wallpaper quick toggle showing the opposite state**: it used `theme rotate toggle` plus a 10 s poll, so a stale state (e.g. after changing it in the Appearance app) made the button and the real timer disagree. Now the button sends an explicit on/off, and the shell watches `~/.local/state/caelestia/rotate` (written by `theme rotate`) instead of polling

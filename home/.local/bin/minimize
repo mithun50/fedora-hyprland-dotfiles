@@ -1,0 +1,60 @@
+#!/usr/bin/env bash
+# minimize - minimise / restore windows on Hyprland (it has no native minimise).
+# Minimised windows live on the hidden workspace "special:minimized".
+#   minimize               minimise the focused window              (SUPER+H)
+#   minimize last          restore the most recently minimised one  (SUPER+CTRL+H)
+#   minimize menu          pick one to restore (fuzzel)             (SUPER+ALT+H)
+#   minimize restore ADDR  restore a window by address (used by the bar popout)
+#   minimize all           restore everything
+#   minimize list          list minimised windows
+set -uo pipefail
+WS="special:minimized"
+STACK="${XDG_RUNTIME_DIR:-/tmp}/minimized-stack"   # order, newest last
+
+disp() { hyprctl dispatch "$1" >/dev/null; }
+clients() { hyprctl clients -j; }
+# "addr<TAB>class<TAB>title" for windows on the minimized workspace
+minimized() {
+  clients | python3 -c '
+import json, sys
+for c in json.load(sys.stdin):
+    if c["workspace"]["name"] == "special:minimized":
+        print(c["address"], c["class"] or "?", (c["title"] or "").replace("\t", " ")[:90], sep="\t")'
+}
+cur_ws() { hyprctl activeworkspace -j | python3 -c 'import json,sys;print(json.load(sys.stdin)["id"])'; }
+
+restore() {
+  local a="$1" ws; ws="$(cur_ws)"
+  disp "hl.dsp.window.move({ window = \"address:$a\", workspace = \"$ws\", follow = false })"
+  disp "hl.dsp.focus({ window = \"address:$a\" })"
+  [[ -f $STACK ]] && sed -i "/^$a\$/d" "$STACK"
+}
+
+case "${1:-hide}" in
+  hide)
+    a="$(hyprctl activewindow -j | python3 -c 'import json,sys;d=json.load(sys.stdin);print(d.get("address","") if d else "")')"
+    [[ -n $a ]] || exit 0
+    disp "hl.dsp.window.move({ window = \"address:$a\", workspace = \"$WS\", follow = false })"
+    echo "$a" >> "$STACK" ;;
+  last)
+    live="$(minimized | cut -f1)"
+    [[ -n $live ]] || exit 0
+    a=""
+    if [[ -f $STACK ]]; then
+      while read -r s; do grep -qx "$s" <<<"$live" && a="$s"; done < "$STACK"
+    fi
+    restore "${a:-$(tail -1 <<<"$live")}" ;;
+  restore) [[ -n ${2:-} ]] && restore "$2" ;;
+  all) minimized | cut -f1 | while read -r a; do restore "$a"; done ;;
+  list) minimized | cut -f2,3 ;;
+  menu)
+    list="$(minimized)"
+    if [[ -z $list ]]; then
+      caelestia shell toaster info "Minimised windows" "Nothing is minimised" "minimize" >/dev/null 2>&1; exit 0
+    fi
+    pick="$( { awk -F'\t' '{printf "%s  —  %s\t%s\n", $2, $3, $1}' <<<"$list"; printf 'Restore all\tALL\n'; } \
+             | fuzzel --dmenu --prompt "Restore › " --with-nth 1 --accept-nth 2 2>/dev/null)" || exit 0
+    case "$pick" in ALL) "$0" all ;; "") ;; *) restore "$pick" ;; esac ;;
+  -h|--help|help) sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//' ;;
+  *) echo "unknown: $1 (try: minimize help)" >&2; exit 1 ;;
+esac

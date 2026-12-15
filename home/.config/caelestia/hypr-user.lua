@@ -94,3 +94,8 @@ hl.bind("SUPER + ALT + W", hl.dsp.exec_cmd("theme mode toggle"))
 hl.window_rule({ match = { class = "io.github.mithun50.Appearance" }, float = true, size = "960 760", center = true })
 hl.window_rule({ match = { class = "io.github.mithun50.Appearance" }, opacity = "1 override" })
 hl.bind("SUPER + SHIFT + A", hl.dsp.exec_cmd("look-panel"))
+
+-- Minimise (Hyprland has none): hidden workspace special:minimized, via `minimize`
+hl.bind("SUPER + H", hl.dsp.exec_cmd("minimize"))
+hl.bind("SUPER + CTRL + H", hl.dsp.exec_cmd("minimize last"))
+hl.bind("SUPER + ALT + H", hl.dsp.exec_cmd("minimize menu"))

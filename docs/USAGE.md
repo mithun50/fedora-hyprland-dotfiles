@@ -37,6 +37,18 @@ Everything below also works from keys / terminal:
 
 Qt/KDE apps (Dolphin…) pick up new colours when reopened. VS Code updates live. To stop `theme-sync` touching an app, create `~/.config/caelestia/theme-sync.json`, e.g. `{"vscode": false}`.
 
+### Minimise and tabs
+
+| Want to… | Do |
+|---|---|
+| Minimise the current window | `SUPER+H` |
+| Bring back the last one | `SUPER+CTRL+H` |
+| Choose which to bring back | `SUPER+ALT+H` (picker), or hover the minimised icon in the left bar and click |
+| Bring everything back | Bar popout → **Restore all**, or `minimize all` |
+| Turn windows into tabs | `SUPER+,` on a window makes it a tab group; move other windows into it (`SUPER+Z` + drag, or move into it) and they become tabs. `CTRL+ALT+TAB` cycles tabs, `SUPER+U` takes a window out |
+
+Restored windows come back to the workspace you're on.
+
 ### Scaling
 125% is set in `hypr-user.lua` (`hl.monitor({ output = "eDP-1", …, scale = 1.25 })`). Use `1.5` for bigger, `1` for native.
 

@@ -39,6 +39,9 @@ fish doesn't read `~/.bashrc`, so `~/.config/fish/conf.d/local-bin.fish` adds `~
 
 Wallpapers: Caelestia doesn't ship any. The shell lists whatever is in `~/Pictures/Wallpapers` (`paths.wallpaperDir` in `shell.json`). The `wallpapers` step fills that folder from the KDE Plasma wallpaper package, so drop your own images there to see them in `>wallpaper`.
 
+### Minimise
+Hyprland has no minimise, so `minimize` moves windows to a hidden workspace (`special:minimized`). `SUPER+H` minimises, `SUPER+CTRL+H` brings back the last one, `SUPER+ALT+H` opens a picker (fuzzel). A **bar icon with a count** appears while anything is minimised; hover it to see the list, click a window to restore it, or *Restore all*.
+
 ### Themes & wallpapers
 **Appearance app** (`SUPER+SHIFT+A`, launcher **Appearance** or `>appearance`):
 - **Wallpapers**: thumbnail grid of every folder, filter (All / KDE / GNOME / Fedora / Custom) and search, click to set, Random, *Add images…* (copied to `Custom/`)
@@ -149,6 +152,8 @@ Caelestia shows only one GPU, and its generic probe reads `gpu_busy_percent` (AM
 | `CTRL+ALT+R` | Record screen | `SUPER+SHIFT+C` | Colour picker |
 | `SUPER+S` | Scratchpad | `CTRL+SUPER+ALT+R` | Restart shell |
 | `SUPER+SHIFT+H` | Router (internet sharing) | `SUPER+SHIFT+W` | Next wallpaper |
+| `SUPER+H` | Minimise window | `SUPER+CTRL+H` | Restore last minimised |
+| `SUPER+ALT+H` | Pick a minimised window | `SUPER+,` | Tab group (windows as tabs) |
 | `SUPER+ALT+W` | Light / dark mode | `SUPER+SHIFT+A` | Appearance (wallpapers & themes) |
 | Hold right mouse (in Claude Code) | Push-to-talk, same as holding Space | | |
 
@@ -163,7 +168,7 @@ install.sh                       end-to-end installer (steps above)
 scripts/install-caelestia.sh     builds libcava, m3shapes, caelestia-shell, caelestia-cli
 scripts/sync-from-system.sh      copies live configs from this machine back into the repo
 patches/caelestia-shell/         Caelestia patch: hotspot + theme quick toggles, hotspot bar icon + popout,
-                                 Cooling tab, Intel iGPU card in Performance
+                                 Cooling tab, Intel iGPU card in Performance, minimised-windows icon + popout
 home/                            copied into ~   (hypr, caelestia, fish, kitty, autostart blockers, nvidia-run,
                                                   hotspot CLI, PipeWire Bluetooth combine)
 system/                          copied into /   (zram, sysctl, logind, autologin, firefox policy,

@@ -1,7 +1,7 @@
 {
     "appearance": {
         "transparency": {
-            "enabled": false
+            "enabled": true
         }
     },
     "general": {
@@ -256,6 +256,10 @@
         "statusIcons": [
             {
                 "id": "lockStatus",
+                "enabled": true
+            },
+            {
+                "id": "minimized",
                 "enabled": true
             },
             {
