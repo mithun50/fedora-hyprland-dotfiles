@@ -1,15 +1,37 @@
 #!/bin/sh
 # Login session for Hyprland + Caelestia on a hybrid Intel + NVIDIA laptop.
-# GPU choice has to be made before Hyprland starts (its backend opens GPUs before the config).
-#  - Intel iGPU renders the desktop (battery); the NVIDIA dGPU is listed second so outputs
-#    wired to it (often HDMI) still work, and it sleeps when nothing runs on it.
-#  - Desktop apps use Mesa EGL so they don't keep the RTX awake; `nvidia-run <app>` uses NVIDIA.
-#  - If the NVIDIA driver isn't loaded, Hyprland just runs on Intel.
-if [ -e /dev/dri/igpu ] && [ -e /dev/dri/dgpu ]; then
-  export AQ_DRM_DEVICES=/dev/dri/igpu:/dev/dri/dgpu
-elif [ -e /dev/dri/igpu ]; then
-  export AQ_DRM_DEVICES=/dev/dri/igpu
-fi
-[ -f /usr/share/glvnd/egl_vendor.d/50_mesa.json ] && export __EGL_VENDOR_LIBRARY_FILENAMES=/usr/share/glvnd/egl_vendor.d/50_mesa.json
+#   hyprland-session          Intel renders the desktop, NVIDIA available for outputs/apps
+#   hyprland-session intel    Intel only (NVIDIA ignored)  -> "Hyprland (Intel only)" at login
+# GPU choice must be made before Hyprland starts (its backend opens GPUs before the config).
+# Fallbacks to Intel only:
+#   - the NVIDIA driver isn't loaded (no /dev/dri/dgpu)
+#   - Hyprland crashes within 20 s of starting with both GPUs (logged: journalctl -t hyprland-session)
+# For a fully broken NVIDIA driver use the boot menu entry "Kali GNU/Linux (Intel graphics only)".
 export XDG_CURRENT_DESKTOP=Hyprland XDG_SESSION_DESKTOP=Hyprland XDG_SESSION_TYPE=wayland
-if command -v start-hyprland >/dev/null 2>&1; then exec start-hyprland; else exec Hyprland; fi
+# Desktop apps on Mesa (Intel) so they don't keep the RTX awake; `nvidia-run <app>` uses NVIDIA
+[ -f /usr/share/glvnd/egl_vendor.d/50_mesa.json ] && export __EGL_VENDOR_LIBRARY_FILENAMES=/usr/share/glvnd/egl_vendor.d/50_mesa.json
+STATE="${XDG_STATE_HOME:-$HOME/.local/state}"; mkdir -p "$STATE"
+
+launch() { if command -v start-hyprland >/dev/null 2>&1; then exec start-hyprland; else exec Hyprland; fi; }
+
+intel_only() {
+  [ -e /dev/dri/igpu ] && export AQ_DRM_DEVICES=/dev/dri/igpu
+  launch
+}
+
+if [ "${1:-}" = intel ] || [ ! -e /dev/dri/dgpu ]; then
+  [ "${1:-}" = intel ] || logger -t hyprland-session "NVIDIA driver not loaded: Intel only"
+  intel_only
+fi
+
+# Both GPUs. Run Hyprland directly once so a crash can be caught and retried on Intel.
+export AQ_DRM_DEVICES=/dev/dri/igpu:/dev/dri/dgpu
+[ -e /dev/dri/igpu ] || export AQ_DRM_DEVICES=/dev/dri/dgpu
+start=$(date +%s)
+Hyprland; rc=$?
+if [ "$rc" -ne 0 ] && [ $(( $(date +%s) - start )) -lt 20 ] && [ -e /dev/dri/igpu ]; then
+  logger -t hyprland-session "Hyprland crashed with NVIDIA (exit $rc): retrying on Intel only"
+  echo "$(date -Is) Hyprland crashed with NVIDIA (exit $rc), fell back to Intel only" >> "$STATE/hyprland-gpu-fallback.log"
+  intel_only
+fi
+exit "$rc"

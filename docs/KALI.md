@@ -32,6 +32,15 @@ Overrides live in `kali/` (copied after the shared `home/` and `system/`).
 
 RTX idle power-off: `NVreg_DynamicPowerManagement=0x02`. Check: `cat /sys/bus/pci/devices/*/power/runtime_status` for the NVIDIA device (`suspended` = asleep).
 
+## If the NVIDIA driver misbehaves: Intel fallbacks
+| Situation | What happens / what to do |
+|---|---|
+| NVIDIA driver didn't load | Automatic: the session starts Hyprland on Intel only |
+| Hyprland crashes within 20 s with NVIDIA | Automatic: retried on Intel only (logged in `journalctl -t hyprland-session` and `~/.local/state/hyprland-gpu-fallback.log`) |
+| Desktop works but the RTX causes trouble | At login pick **Hyprland (Intel only)** |
+| Black screen / boot problems | Boot menu → **Kali GNU/Linux (Intel graphics only, NVIDIA off)** (`/etc/grub.d/42_intel_graphics_only`, blacklists the NVIDIA modules) |
+| Anything else | Older kernels in *Advanced options* have no NVIDIA module and boot on Intel |
+
 ## Optimisations
 - **RAM**: zram (100% RAM, zstd), swappiness 180, page-cluster 0, MGLRU, Firefox memory policy; the 4 GB swap partition on the USB is disabled (slow, wears flash)
 - **Animations/GPU** (`kali/home/.config/caelestia/hypr-*.lua`): opaque windows, 1 blur pass, no shadows, no colour-management pass, unfocused windows at 10 fps, VRR for fullscreen, faster animations (border/dim animations off), `direct_scanout`

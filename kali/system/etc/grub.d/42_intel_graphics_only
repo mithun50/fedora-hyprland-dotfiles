@@ -1,0 +1,19 @@
+#!/bin/sh
+# Boot menu entry: newest kernel with the NVIDIA driver blocked -> Intel graphics only.
+# Rescue option if the NVIDIA driver breaks (black screen, crash, failed update).
+set -e
+K="$(ls -1 /boot/vmlinuz-* 2>/dev/null | sort -V | tail -1)"
+[ -n "$K" ] || exit 0
+V="${K#/boot/vmlinuz-}"
+UUID="$(grub-probe --target=fs_uuid /)"
+echo "Adding Intel-graphics-only entry for $V" >&2
+cat <<GRUB
+menuentry 'Kali GNU/Linux (Intel graphics only, NVIDIA off) - $V' --class kali --class gnu-linux --class os {
+	insmod part_msdos
+	insmod part_gpt
+	insmod ext2
+	search --no-floppy --fs-uuid --set=root $UUID
+	linux /boot/vmlinuz-$V root=UUID=$UUID ro quiet splash modprobe.blacklist=nvidia,nvidia_drm,nvidia_modeset,nvidia_uvm,nvidia_peermem,nouveau
+	initrd /boot/initrd.img-$V
+}
+GRUB

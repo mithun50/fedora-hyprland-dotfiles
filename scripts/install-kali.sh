@@ -225,7 +225,7 @@ phase_boot() {
       && sed -i 's|^Session=.*|Session=/usr/share/wayland-sessions/hyprland-caelestia.desktop|' /var/lib/sddm/state.conf \
       || printf '[Last]\nSession=/usr/share/wayland-sessions/hyprland-caelestia.desktop\nUser=%s\n' "$TUSER" > /var/lib/sddm/state.conf
   fi
-  log "initramfs + GRUB for all kernels"
+  log "initramfs + GRUB for all kernels (incl. the 'Intel graphics only' rescue entry)"
   update-initramfs -u -k all
   update-grub
 }

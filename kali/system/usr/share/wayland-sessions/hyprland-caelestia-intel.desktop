@@ -1,0 +1,6 @@
+[Desktop Entry]
+Name=Hyprland (Intel only)
+Comment=Hyprland + Caelestia on the Intel GPU only (use if the NVIDIA driver misbehaves)
+Exec=/usr/local/bin/hyprland-session intel
+Type=Application
+DesktopNames=Hyprland

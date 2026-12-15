@@ -34,6 +34,7 @@ jobs:
           bash -n home/.local/bin/minimize
           bash -n scripts/install-kali.sh
           sh -n kali/system/usr/local/bin/hyprland-session
+          sh -n kali/system/etc/grub.d/42_intel_graphics_only
 
       - name: shellcheck
         run: |
