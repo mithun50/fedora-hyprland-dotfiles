@@ -190,7 +190,7 @@ Per-machine Hyprland settings live in `~/.config/caelestia/hypr-machine.lua`, lo
 | Fans | `hp-wmi`: Auto / Max | The firmware runs the fan from the power profile (Fn+Q, or the Cooling tab's profile buttons). `fanctl` and the Cooling tab show the fan RPM (`acpi_fan`) and the Ryzen temperature (`k10temp`); the Auto/Max buttons stay disabled |
 | Wi-Fi | Realtek rtw89: power saving off, module options | MediaTek MT7921: works with power saving on, so the rtw89 files are skipped. Hotspot + Wi-Fi at the same time works (AP + managed on one channel) |
 | Login | Auto-login, then Caelestia locks (LUKS protects boot) | Normal login screen (no disk encryption), no lock at startup |
-| Sleep | Black screen after resume (i915 eDP) | `s2idle` didn't come back once (TROUBLESHOOTING #16), so the lid still **locks** instead of suspending; the i915 resume hook is skipped |
+| Sleep | Black screen after resume (i915 eDP) | `s2idle` doesn't come back (TROUBLESHOOTING #16): the lid **locks**, and suspend/hibernate are turned off entirely (`sleep.conf.d/10-no-sleep.conf`); the i915 resume hook is skipped |
 
 ---
 

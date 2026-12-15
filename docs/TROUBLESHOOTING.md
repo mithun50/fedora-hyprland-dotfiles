@@ -187,7 +187,9 @@ The usual fix is to give Hyprland only the Intel GPU (`AQ_DRM_DEVICES`) and forc
 
 **Likely cause:** the RTX 3050 drives the panel (no iGPU), so the NVIDIA driver has to save and restore all display state. `NVreg_PreserveVideoMemoryAllocations=1` is set (from gpu-screen-recorder's `/usr/lib/modprobe.d/gsr-nvidia.conf`), but `NVreg_EnableS0ixPowerManagement` is `0`, and NVIDIA recommends `1` on laptops that only offer s2idle.
 
-**Current setting:** the lid locks instead of suspending (`10-lid-lock.conf`, same as the HP), so nothing depends on suspend.
+**Seen again:** closing the lid suspended the laptop (logind's default, because `10-lid-lock.conf` wasn't installed yet) and it never woke up: a black screen until a forced power-off. It looks like hibernation, but hibernation can't happen here (the only swap is zram).
+
+**Current setting:** the lid locks instead of suspending (`10-lid-lock.conf`, same as the HP), and `/etc/systemd/sleep.conf.d/10-no-sleep.conf` turns off suspend, hibernate, suspend-then-hibernate and hybrid sleep, so a key, the power menu or an idle timer can't suspend by accident either. To try suspend again, remove that file first.
 
 **To try:** create `/etc/modprobe.d/nvidia-s0ix.conf` with `options nvidia NVreg_EnableS0ixPowerManagement=1 NVreg_TemporaryFilePath=/var/tmp`, run `sudo dracut -f`, reboot, then test with `systemctl suspend` while nothing important is open. Afterwards check `journalctl -b -1 | grep -E "PM: suspend (entry|exit)"`.
 
