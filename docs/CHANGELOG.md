@@ -5,6 +5,7 @@
 - **Machine profiles**: `scripts/machine.sh` detects the laptop from DMI (`hp` by default, `lenovo-loq` for the Lenovo LOQ 15ARP9). `install.sh` installs `home/` + `system/` minus `machines/<name>/skip`, with `machines/<name>/home` and `system` on top; `INTEL_GPU`, `AUTOLOGIN` and `USER_SERVICES` come from `machines/<name>/machine.conf`. `sync-from-system.sh` keeps a machine's own files in its folder
 - `hypr-machine.lua`: per-laptop Hyprland settings (GPU env, lock at startup), loaded by `hypr-user.lua`. The HP's settings moved there unchanged
 - **Lenovo LOQ 15ARP9**: NVIDIA-only VA-API/GLX env, no auto-login, `power-display` (60 Hz on battery), `battery-care` (conservation mode) + udev rule; skips the rtw89, i915 and HP fan files
+- **VS Code keeps its menu in fullscreen**: window rule `sync_fullscreen = false` (VS Code hides the title bar and menu, Terminal included, when it's told it is fullscreen)
 - **Lenovo LOQ: no sleep modes**: `sleep.conf.d/10-no-sleep.conf` turns off suspend and hibernate (s2idle leaves a black screen until a forced power-off; the lid locks instead)
 - `fanctl`: Ryzen CPU temperature (`k10temp` Tctl), read-only fan RPM from `acpi_fan`, `fanControl` in the JSON. The Cooling tab explains firmware-run fans when there's no HP fan control
 - CI: syntax + shellcheck for the machine scripts, and a check that every skip-list path exists

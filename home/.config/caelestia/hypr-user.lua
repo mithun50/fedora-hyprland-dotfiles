@@ -108,3 +108,7 @@ if (read_file(display_state) or ""):match("^mirror") then
     hl.monitor({ output = "", mode = "preferred", position = "auto", scale = 1, mirror = "eDP-1" })
 end
 hl.bind("SUPER + SHIFT + P", hl.dsp.exec_cmd("display-mode toggle"))
+
+-- VS Code: when made fullscreen (SUPER+F), don't tell it so. VS Code hides its title bar and
+-- menu (File ... Terminal) in fullscreen; this keeps them while the window still fills the screen.
+hl.window_rule({ match = { class = "com.microsoft.VSCode" }, sync_fullscreen = false })
