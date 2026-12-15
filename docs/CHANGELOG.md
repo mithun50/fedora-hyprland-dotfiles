@@ -2,6 +2,8 @@
 
 ## 2026-12-15
 ### Added
+- **Kali Linux support** (`scripts/install-kali.sh`, `kali/`, docs/KALI.md): Hyprland 0.57 + Caelestia (patched) on Kali Rolling for an ASUS V16 (RTX 5050): NVIDIA 620 open from NVIDIA's repo (pinned), Intel-first hybrid session, battery/animation/RAM tuning, USB-stick friendly (no disk swap, noatime, journal cap)
+- `fanctl` supports ASUS (`asus-wmi`) and finds the NVIDIA GPU by vendor; `wallpapers-import` adds a Kali folder and decodes JPEG XL with `djxl` when ImageMagick can't; hotspot auto-detects the Wi-Fi interface; `nvidia-run` selects NVIDIA EGL
 - **Minimise**: `minimize` script (hidden `special:minimized` workspace), `SUPER+H` / `SUPER+CTRL+H` / `SUPER+ALT+H`, left-bar icon with count (hidden when empty) and a popout to restore windows or *Restore all*
 
 ## 2026-12-14

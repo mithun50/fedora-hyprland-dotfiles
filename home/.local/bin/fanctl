@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# fanctl - laptop fans and temperatures (HP Victus/Omen via hp-wmi).
+# fanctl - laptop fans and temperatures (HP Victus/Omen via hp-wmi, ASUS via asus-wmi).
 #   fanctl                     status
 #   fanctl json                status as JSON (used by the Caelestia Cooling tab)
 #   fanctl mode auto|max       fan mode: firmware curve, or full speed
@@ -11,13 +11,15 @@ set -uo pipefail
 hw() {  # hwmon dir by driver name
   local d; for d in /sys/class/hwmon/hwmon*; do [[ "$(cat "$d/name" 2>/dev/null)" == "$1" ]] && { echo "$d"; return; }; done
 }
-HP="$(hw hp)"; CT="$(hw coretemp)"; NV="$(hw nvme)"
+HP="$(hw hp)"; [[ -n $HP ]] || HP="$(hw asus)"   # vendor fan driver (both use pwm1_enable 0=max 2=auto)
+CT="$(hw coretemp)"; NV="$(hw nvme)"
+NVPCI="$(grep -l 0x10de /sys/bus/pci/devices/*/vendor 2>/dev/null | while read -r v; do d="${v%/vendor}"; [[ "$(cat "$d/class")" == 0x03* ]] && { echo "$d"; break; }; done)"
 r() { cat "$1" 2>/dev/null || echo 0; }
 
 cpu_temp() { local f; for f in "$CT"/temp*_label; do [[ "$(cat "$f")" == "Package id 0" ]] && { echo $(( $(r "${f%_label}_input") / 1000 )); return; }; done; echo 0; }
 gpu_temp() {
   # Don't wake the RTX just to read a temperature: only ask nvidia-smi if it's already awake
-  local st; st="$(cat /sys/bus/pci/devices/0000:01:00.0/power/runtime_status 2>/dev/null)"
+  local st; st="$(cat "$NVPCI/power/runtime_status" 2>/dev/null)"
   if [[ $st == active ]] && command -v nvidia-smi >/dev/null; then
     nvidia-smi --query-gpu=temperature.gpu --format=csv,noheader,nounits 2>/dev/null | head -1 | cut -d. -f1
   else echo 0; fi

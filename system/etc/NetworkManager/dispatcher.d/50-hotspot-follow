@@ -4,7 +4,8 @@
 # and ap0 must share wlo1's channel. So when Wi-Fi goes down, pause the AP; when it comes
 # back (maybe on another channel), restart the hotspot so it follows.
 IFACE="$1"; ACTION="$2"
-WIFI="$(sed -n 's/^WIFI=//p' /etc/hotspot/hotspot.conf 2>/dev/null)"; WIFI="${WIFI:-wlo1}"
+WIFI="$(sed -n 's/^WIFI=//p' /etc/hotspot/hotspot.conf 2>/dev/null)"
+[ -n "$WIFI" ] || WIFI="$(iw dev | awk '/Interface/ && $2 !~ /^(ap|p2p)/ {print $2; exit}')"
 [ "$IFACE" = "$WIFI" ] || exit 0
 systemctl is-active -q hotspot.service || exit 0
 case "$ACTION" in

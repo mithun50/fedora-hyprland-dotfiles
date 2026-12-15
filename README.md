@@ -11,7 +11,9 @@ cd fedora-hyprland-dotfiles
 
 Steps (run in this order by default): `repos packages nvidia fonts caelestia system home dev apps wallpapers git`. Each step can be run again safely. Existing home files are backed up to `~/.dotfiles-backup-<date>` before they're replaced. **Reboot when it finishes.**
 
-📚 **Docs:** [Troubleshooting & fixes](docs/TROUBLESHOOTING.md) · [Usage guide](docs/USAGE.md) · [Changelog](docs/CHANGELOG.md)
+📚 **Docs:** [Troubleshooting & fixes](docs/TROUBLESHOOTING.md) · [Usage guide](docs/USAGE.md) · [Changelog](docs/CHANGELOG.md) · [Kali / ASUS setup](docs/KALI.md)
+
+**Also on Kali Linux:** `sudo scripts/install-kali.sh --user <name>` sets up the same desktop on Kali Rolling (tested on an ASUS V16 with RTX 5050). See [docs/KALI.md](docs/KALI.md).
 
 ---
 
@@ -167,6 +169,8 @@ Full list: `~/.config/hypr/hyprland/keybinds.lua` and `~/.config/hypr/variables.
 install.sh                       end-to-end installer (steps above)
 scripts/install-caelestia.sh     builds libcava, m3shapes, caelestia-shell, caelestia-cli
 scripts/sync-from-system.sh      copies live configs from this machine back into the repo
+scripts/install-kali.sh          same desktop on Kali Linux (NVIDIA 620 open, apt, Debian names)
+kali/                            Kali/ASUS overrides (hypr-user/vars, GPU udev names, session, fan rule)
 patches/caelestia-shell/         Caelestia patch: hotspot + theme quick toggles, hotspot bar icon + popout,
                                  Cooling tab, Intel iGPU card in Performance, minimised-windows icon + popout
 home/                            copied into ~   (hypr, caelestia, fish, kitty, autostart blockers, nvidia-run,

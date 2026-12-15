@@ -1,0 +1,3 @@
+# Stable, colon-free names for the two GPUs, for AQ_DRM_DEVICES (see hyprland-session)
+SUBSYSTEM=="drm", KERNEL=="card[0-9]*", DRIVERS=="i915|xe", SYMLINK+="dri/igpu"
+SUBSYSTEM=="drm", KERNEL=="card[0-9]*", DRIVERS=="nvidia", SYMLINK+="dri/dgpu"

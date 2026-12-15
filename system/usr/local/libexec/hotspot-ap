@@ -9,7 +9,8 @@ RUN=/run/hotspot
 AP=ap0
 NET=10.43.0
 get() { sed -n "s/^$1=//p" "$CONF" | tail -n 1; }
-SSID="$(get SSID)"; PASS="$(get PASS)"; COUNTRY="$(get COUNTRY)"; STA="$(get WIFI)"; STA="${STA:-wlo1}"
+SSID="$(get SSID)"; PASS="$(get PASS)"; COUNTRY="$(get COUNTRY)"; STA="$(get WIFI)"
+[ -n "$STA" ] || STA="$(iw dev | awk '/Interface/ && $2 !~ /^(ap|p2p)/ {print $2; exit}')"
 
 down() {
   for p in hostapd dnsmasq; do

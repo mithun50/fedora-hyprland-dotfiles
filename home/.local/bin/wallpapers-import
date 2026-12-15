@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # wallpapers-import - collect the freely licensed wallpapers Fedora ships into
-# ~/Pictures/Wallpapers/{KDE,GNOME,Fedora}, which Caelestia's >wallpaper picker lists.
+# ~/Pictures/Wallpapers/{KDE,GNOME,Fedora,Kali}, which Caelestia's >wallpaper picker lists.
 # JPEG XL / SVG are converted to JPEG/PNG (Caelestia's colour extraction needs them),
 # big images are capped at 2560px. Safe to re-run; existing files are kept.
 # Packages: plasma-workspace-wallpapers, gnome-backgrounds, f40..f45-backgrounds-base
 set -uo pipefail
 W="${1:-$HOME/Pictures/Wallpapers}"
-mkdir -p "$W"/{KDE,GNOME,Fedora}
+mkdir -p "$W"/{KDE,GNOME}
 n=0
 
 put() {  # put SRC DEST (DEST without extension)
@@ -16,7 +16,13 @@ put() {  # put SRC DEST (DEST without extension)
                   if [[ $(identify -format '%w' "$src" 2>/dev/null || echo 0) -gt 3840 ]]; then
                     magick "$src" -resize '2560x2560>' -quality 92 "$dst.jpg"
                   else cp "$src" "$dst.$ext"; fi ;;
-    jxl) [[ -e "$dst.jpg" ]] && return; magick "$src" -resize '2560x2560>' -quality 92 "$dst.jpg" ;;
+    jxl) [[ -e "$dst.jpg" ]] && return
+         if ! magick "$src" -resize '2560x2560>' -quality 92 "$dst.jpg" 2>/dev/null; then
+           # ImageMagick without JPEG XL support (e.g. Debian/Kali): decode with djxl (libjxl-tools)
+           command -v djxl >/dev/null || return
+           local tmp; tmp="$(mktemp --suffix=.png)"
+           djxl "$src" "$tmp" >/dev/null 2>&1 && magick "$tmp" -resize '2560x2560>' -quality 92 "$dst.jpg"; rm -f "$tmp"
+         fi ;;
     svg) [[ -e "$dst.png" ]] && return; magick -density 192 -background none "$src" -resize '2560x2560>' "$dst.png" ;;
     *) return ;;
   esac && n=$((n + 1))
@@ -40,7 +46,11 @@ for f in /usr/share/backgrounds/gnome/*.{jxl,svg,png,jpg}; do
 done
 # Fedora release artwork (day/night)
 for f in /usr/share/backgrounds/f[0-9]*/default/f*-01-*.{png,jxl,jpg}; do
-  [[ -f "$f" ]] && put "$f" "$W/Fedora/$(basename "${f%.*}")"
+  [[ -f "$f" ]] && { mkdir -p "$W/Fedora"; put "$f" "$W/Fedora/$(basename "${f%.*}")"; }
+done
+# Kali artwork (kali-wallpapers-* packages)
+for f in /usr/share/backgrounds/kali*/*.{png,jpg,jxl,svg} /usr/share/backgrounds/kali*/*/*.{png,jpg}; do
+  [[ -f "$f" ]] && { mkdir -p "$W/Kali"; put "$f" "$W/Kali/$(basename "${f%.*}")"; }
 done
 
 # Older flat layout: move loose files into KDE/ (drop them if KDE/ already has an identical copy)

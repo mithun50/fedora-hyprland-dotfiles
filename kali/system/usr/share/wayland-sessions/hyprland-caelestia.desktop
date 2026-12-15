@@ -1,0 +1,6 @@
+[Desktop Entry]
+Name=Hyprland (Caelestia)
+Comment=Hyprland with the Caelestia shell, Intel-first hybrid graphics
+Exec=/usr/local/bin/hyprland-session
+Type=Application
+DesktopNames=Hyprland
