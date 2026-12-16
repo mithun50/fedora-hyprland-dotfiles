@@ -73,7 +73,7 @@ step_repos() {
 PKGS_DESKTOP=(
   hyprland hyprland-guiutils hyprpolkitagent hyprpicker hyprmod
   xdg-desktop-portal-hyprland xdg-desktop-portal-gtk
-  kitty foot fuzzel dolphin firefox pavucontrol qt6ct gnome-keyring
+  kitty foot fuzzel dolphin firefox pavucontrol qt6ct plasma-integration gnome-keyring
   grim slurp swappy wl-clipboard cliphist gpu-screen-recorder gammastep trash-cli
   ddcutil brightnessctl lm_sensors NetworkManager libnotify glib2
   plasma-workspace-wallpapers discord flatpak

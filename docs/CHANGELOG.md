@@ -5,6 +5,7 @@
 - **Machine profiles**: `scripts/machine.sh` detects the laptop from DMI (`hp` by default, `lenovo-loq` for the Lenovo LOQ 15ARP9). `install.sh` installs `home/` + `system/` minus `machines/<name>/skip`, with `machines/<name>/home` and `machines/<name>/system` on top; `INTEL_GPU`, `AUTOLOGIN` and `USER_SERVICES` come from `machines/<name>/machine.conf`. `sync-from-system.sh` keeps a machine's own files in its folder
 - `hypr-machine.lua`: per-laptop Hyprland settings (GPU env, lock at startup), loaded by `hypr-user.lua`. The HP's settings moved there unchanged
 - **Lenovo LOQ 15ARP9**: NVIDIA-only VA-API/GLX env, no auto-login, `power-display` (60 Hz on battery), `battery-care` (conservation mode) + udev rule; skips the rtw89, i915 and HP fan files
+- **Dolphin / KDE apps follow light/dark live**: Qt platform theme switched from qt6ct to `kde` (plasma-integration), which reads the `kdeglobals` colours theme-sync writes; theme-sync now sends the KGlobalSettings change signal so open windows repaint. Before, KDE apps stayed on light Breeze in dark mode
 - **Performance tab**: the Intel iGPU card only loads when an i915 GPU exists (checked once), so machines without one show and poll nothing
 - **Cooling tab**: one "Fan" card when the laptop reports a single fan (`fanctl json` gives `fans`); fan mode buttons hidden where the firmware owns the fan (Lenovo LOQ ignores `fan_mode`)
 - **VS Code keeps its menu in fullscreen**: window rule `sync_fullscreen = false` (VS Code hides the title bar and menu, Terminal included, when it's told it is fullscreen)

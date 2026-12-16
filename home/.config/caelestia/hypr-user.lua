@@ -1,7 +1,9 @@
 -- Personal Hyprland additions (loaded last by ~/.config/hypr/hyprland.lua)
 
--- Qt theme: Caelestia's default "qtengine" isn't packaged on Fedora
-hl.env("QT_QPA_PLATFORMTHEME", "qt6ct")
+-- Qt theme: Caelestia's default "qtengine" isn't packaged on Fedora. "kde" (plasma-integration)
+-- reads the colours theme-sync writes to kdeglobals and repaints open apps (Dolphin…) live on a
+-- light/dark or wallpaper change; with qt6ct, KDE apps stayed on light Breeze.
+hl.env("QT_QPA_PLATFORMTHEME", "kde")
 
 hl.env("NVD_BACKEND", "direct")
 hl.env("ELECTRON_OZONE_PLATFORM_HINT", "auto")

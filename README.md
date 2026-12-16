@@ -58,7 +58,7 @@ Hyprland extends the desktop onto an external screen, so a TV or projector only 
 
 - **85 wallpapers** in `~/Pictures/Wallpapers/{KDE,GNOME,Fedora}`: KDE Plasma, GNOME (light + dark) and Fedora 40–45 artwork, all freely licensed Fedora packages. `wallpapers-import` converts JPEG XL / SVG and caps images at 2560 px. Drop your own images in any folder.
 - **Dynamic colours**: the `dynamic` scheme recolours everything from the wallpaper. Or pick a fixed theme: Catppuccin, Tokyo Night, Gruvbox, Nord, Rosé Pine, Dracula, Everforest, One Dark, Solarized…
-- **Everything follows the theme**: Caelestia shell, Hyprland borders, GTK (adw-gtk3), terminals, btop, plus Qt/KDE apps (qt6ct palette + `kdeglobals`) and VS Code (`workbench.colorCustomizations`) through **`theme-sync`**, Caelestia's theme `postHook` (`cli.json`). Papirus icons switch light/dark.
+- **Everything follows the theme**: Caelestia shell, Hyprland borders, GTK (adw-gtk3), terminals, btop, plus Qt/KDE apps (`kdeglobals` via the KDE platform theme, updated live in open windows; qt6ct palette kept as a fallback) and VS Code (`workbench.colorCustomizations`) through **`theme-sync`**, Caelestia's theme `postHook` (`cli.json`). Papirus icons switch light/dark.
 - **Controls**: quick toggles **Dark mode**, **Next wallpaper**, **Auto wallpaper** (rotation every 30 min), **Appearance** (opens the app). `SUPER+SHIFT+W` next wallpaper, `SUPER+ALT+W` light/dark, launcher `>wallpaper` (picker), `>scheme`, `>dynamic colours`, `>auto wallpaper`.
 - CLI: `theme` (`theme mode toggle`, `theme scheme catppuccin mocha`, `theme wall next GNOME`, `theme rotate on 15`, `theme status`).
 

@@ -5,7 +5,8 @@ Runs as Caelestia's theme postHook (~/.config/caelestia/cli.json), so it fires o
 every wallpaper / scheme / light-dark change. Can also be run by hand.
 
   * Qt apps via qt6ct   -> ~/.config/qt6ct/colors/caelestia.conf + qt6ct.conf
-  * KDE apps (Dolphin…) -> [Colors:*] in ~/.config/kdeglobals (from Caelestia's Qt scheme)
+  * KDE apps (Dolphin…) -> [Colors:*] in ~/.config/kdeglobals (from Caelestia's Qt scheme),
+                           then a KGlobalSettings signal so open windows repaint live
   * VS Code             -> Default Dark/Light Modern + workbench.colorCustomizations
   * Papirus icons       -> light/dark icon theme for Qt/KDE
 
@@ -15,6 +16,7 @@ Opt out per app by creating ~/.config/caelestia/theme-sync.json, e.g.
 import json
 import os
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -127,6 +129,14 @@ def sync_kde(mode):
         out.extend(b)
         out.append("")
     atomic(kg, "\n".join(out).strip() + "\n")
+    # Tell running KDE apps to reload colours/icons (kde platform theme listens for this)
+    for kind in (0, 4):  # 0 = palette, 4 = icons
+        try:
+            subprocess.run(["dbus-send", "--session", "--type=signal", "/KGlobalSettings",
+                            "org.kde.KGlobalSettings.notifyChange", f"int32:{kind}", "int32:0"],
+                           timeout=3, check=False, capture_output=True)
+        except (OSError, subprocess.SubprocessError):
+            pass
 
 
 # ------------------------------------------------------------- VS Code ---
