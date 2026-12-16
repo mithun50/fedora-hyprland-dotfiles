@@ -380,10 +380,10 @@ index b5abdbb4..925c9437 100644
  
 diff --git a/modules/dashboard/Cooling.qml b/modules/dashboard/Cooling.qml
 new file mode 100644
-index 00000000..9602af3b
+index 00000000..af57517f
 --- /dev/null
 +++ b/modules/dashboard/Cooling.qml
-@@ -0,0 +1,378 @@
+@@ -0,0 +1,382 @@
 +pragma ComponentBehavior: Bound
 +
 +import QtQuick
@@ -405,6 +405,7 @@ index 00000000..9602af3b
 +            available: true,
 +            fan1: 0,
 +            fan2: 0,
++            fans: 2,
 +            mode: "auto",
 +            writable: false,
 +            cpuTemp: 0,
@@ -517,12 +518,13 @@ index 00000000..9602af3b
 +            spacing: Tokens.spacing.medium
 +
 +            FanCard {
-+                label: Tr.tr("CPU fan")
++                label: (root.s.fans ?? 2) >= 2 ? Tr.tr("CPU fan") : Tr.tr("Fan")
 +                rpm: root.s.fan1
 +                accent: Colours.palette.m3primary
 +            }
 +
 +            FanCard {
++                visible: (root.s.fans ?? 2) >= 2
 +                label: Tr.tr("GPU fan")
 +                rpm: root.s.fan2
 +                accent: Colours.palette.m3secondary
@@ -566,6 +568,8 @@ index 00000000..9602af3b
 +                spacing: Tokens.spacing.medium
 +
 +                RowLayout {
++                    // Hidden where the firmware owns the fan (e.g. Lenovo LOQ: fan_mode is ignored)
++                    visible: root.s.fanControl !== "firmware"
 +                    spacing: Tokens.spacing.medium
 +
 +                    StyledText {
@@ -633,7 +637,7 @@ index 00000000..9602af3b
 +                StyledText {
 +                    Layout.fillWidth: true
 +                    wrapMode: Text.WordWrap
-+                    text: root.s.fanControl === "firmware" ? Tr.tr("The firmware runs the fan curve from the power profile (Fn+Q on Lenovo cycles it). The power profile changes how hard the CPU/GPU and fans work. Plugging in switches to Performance automatically.") : Tr.tr("HP firmware runs the fan curve; Linux can pick Auto or Max (full speed, loud). The power profile changes how hard the CPU/GPU and fans work. Plugging in switches to Performance automatically.")
++                    text: root.s.fanControl === "firmware" ? Tr.tr("The firmware runs the fan from the power profile; Linux can't set the fan directly on this laptop. Quiet / Balanced / Performance (or Fn+Q on Lenovo) changes how hard the CPU/GPU and fan work. Plugging in switches to Performance automatically.") : Tr.tr("HP firmware runs the fan curve; Linux can pick Auto or Max (full speed, loud). The power profile changes how hard the CPU/GPU and fans work. Plugging in switches to Performance automatically.")
 +                    font: Tokens.font.body.small
 +                    color: Colours.palette.m3onSurfaceVariant
 +                }
@@ -763,10 +767,33 @@ index 00000000..9602af3b
 +    }
 +}
 diff --git a/modules/dashboard/Performance.qml b/modules/dashboard/Performance.qml
-index f87323a1..82f66ff1 100644
+index f87323a1..13b90d88 100644
 --- a/modules/dashboard/Performance.qml
 +++ b/modules/dashboard/Performance.qml
-@@ -64,7 +64,7 @@ Item {
+@@ -1,5 +1,6 @@
+ import QtQuick
+ import QtQuick.Layouts
++import Quickshell.Io
+ import Quickshell.Services.UPower
+ import Caelestia.Config
+ import Caelestia.I18n
+@@ -11,6 +12,15 @@ import qs.modules.dashboard.performance
+ Item {
+     id: root
+ 
++    // Intel iGPU card: only on machines that have one (checked once, nothing tracked otherwise)
++    property bool hasIntelGpu: false
++
++    Process {
++        running: Config.dashboard.performance.showGpu
++        command: ["sh", "-c", "for c in /sys/class/drm/card[0-9]*; do [ -d \"$c/gt/gt0\" ] && exit 0; done; exit 1"]
++        onExited: code => root.hasIntelGpu = code === 0
++    }
++
+     implicitWidth: placeholder.active ? Tokens.sizes.dashboard.perfPlaceholderWidth : content.implicitWidth
+     implicitHeight: placeholder.active ? placeholder.implicitHeight + Tokens.padding.extraLarge * 2 : content.implicitHeight
+ 
+@@ -64,7 +74,7 @@ Item {
  
              RowLayout {
                  spacing: Tokens.spacing.medium
@@ -775,7 +802,7 @@ index f87323a1..82f66ff1 100644
  
                  WrappedLoader {
                      id: cpuCard
-@@ -92,7 +92,7 @@ Item {
+@@ -92,7 +102,7 @@ Item {
  
                      sourceComponent: HeroCard {
                          icon: "desktop_windows"
@@ -784,7 +811,7 @@ index f87323a1..82f66ff1 100644
                          subLabel: Gpu.name || (Gpu.detecting ? Tr.tr("Detecting GPU...") : Tr.trCtx("None", "GPU name"))
                          usage: Gpu.percentage
                          temperature: Gpu.temperature
-@@ -103,6 +103,13 @@ Item {
+@@ -103,6 +113,13 @@ Item {
                          }
                      }
                  }
@@ -792,7 +819,7 @@ index f87323a1..82f66ff1 100644
 +                WrappedLoader {
 +                    id: igpuCard
 +
-+                    active: Config.dashboard.performance.showGpu
++                    active: Config.dashboard.performance.showGpu && root.hasIntelGpu
 +                    sourceComponent: IntelGpuCard {}
 +                }
              }

@@ -34,19 +34,26 @@ mode() { [[ -n $HP ]] || { echo auto; return; }; case "$(r "$HP/pwm1_enable")" i
 PP=(org.freedesktop.UPower.PowerProfiles /org/freedesktop/UPower/PowerProfiles org.freedesktop.UPower.PowerProfiles ActiveProfile)
 profile() { busctl --system get-property "${PP[@]}" 2>/dev/null | sed 's/^s "\(.*\)"$/\1/'; }
 
+fan_count() { local n=0 f; for f in "$FAN"/fan*_input; do [[ -e $f ]] && n=$((n+1)); done; echo "$n"; }
+
 json() {
-  printf '{"available":%s,"fan1":%s,"fan2":%s,"mode":"%s","writable":%s,"cpuTemp":%s,"gpuTemp":%s,"ssdTemp":%s,"profile":"%s","fanControl":"%s"}\n' \
+  printf '{"available":%s,"fan1":%s,"fan2":%s,"mode":"%s","writable":%s,"cpuTemp":%s,"gpuTemp":%s,"ssdTemp":%s,"profile":"%s","fanControl":"%s","fans":%s}\n' \
     "$([[ -n $FAN ]] && echo true || echo false)" "$(r "$FAN/fan1_input")" "$(r "$HP/fan2_input")" "$(mode)" \
     "$([[ -n $HP && -w $HP/pwm1_enable ]] && echo true || echo false)" "$(cpu_temp)" "$(gpu_temp || echo 0)" \
-    "$(( $(r "$NV/temp1_input") / 1000 ))" "$(profile)" "$([[ -n $HP ]] && echo hp || echo firmware)"
+    "$(( $(r "$NV/temp1_input") / 1000 ))" "$(profile)" "$([[ -n $HP ]] && echo hp || echo firmware)" "$(fan_count)"
 }
 
 case "${1:-status}" in
   json) json ;;
   status)
     [[ -n $FAN ]] || { echo "No fan sensors found"; exit 1; }
-    printf 'CPU fan  %5s RPM\nGPU fan  %5s RPM\nMode     %s\nProfile  %s\nCPU %s°C  GPU %s°C  SSD %s°C\n' \
-      "$(r "$FAN/fan1_input")" "$(r "$HP/fan2_input")" "$(mode)" "$(profile)" "$(cpu_temp)" "$(gpu_temp)" "$(( $(r "$NV/temp1_input") / 1000 ))" ;;
+    if (( $(fan_count) >= 2 )); then
+      printf 'CPU fan  %5s RPM\nGPU fan  %5s RPM\n' "$(r "$FAN/fan1_input")" "$(r "$FAN/fan2_input")"
+    else
+      printf 'Fan      %5s RPM\n' "$(r "$FAN/fan1_input")"
+    fi
+    printf 'Mode     %s\nProfile  %s\nCPU %s°C  GPU %s°C  SSD %s°C\n' \
+      "$(mode)" "$(profile)" "$(cpu_temp)" "$(gpu_temp)" "$(( $(r "$NV/temp1_input") / 1000 ))" ;;
   mode)
     [[ -n $HP ]] || { echo "Fan mode can't be set on this laptop: the firmware follows the power profile (Fn+Q, or: fanctl profile ...)" >&2; exit 1; }
     case "${2:-}" in auto) v=2 ;; max) v=0 ;; *) echo "fanctl mode auto|max" >&2; exit 1 ;; esac
