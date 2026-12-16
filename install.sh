@@ -87,7 +87,7 @@ PKGS_CAELESTIA_BUILD=(
   python3-build python3-installer python3-hatchling python3-hatch-vcs python3-pillow python3-pip
 )
 PKGS_SYSTEM=(
-  hostapd dnsmasq qrencode iw python3-gobject gtk4 libadwaita
+  hostapd dnsmasq qrencode iw python3-gobject gtk4 libadwaita socat upower
   papirus-icon-theme adw-gtk3-theme ImageMagick gnome-backgrounds
   f40-backgrounds-base f41-backgrounds-base f42-backgrounds-base f43-backgrounds-base f44-backgrounds-base f45-backgrounds-base
   tuned tuned-ppd thermald
@@ -166,6 +166,18 @@ step_system() {
     sudo install -Dm"$mode" "$src" "/$f"
   done
   [[ $AUTOLOGIN == 1 ]] && sudo sed -i "s/@USER@/$USER/" /etc/plasmalogin.conf.d/10-autologin.conf
+  # Files this machine skips but an earlier install (e.g. as the HP profile) put in place:
+  # remove them, but only when they're still the repo's copy (never a file you changed).
+  if [[ -f "$MDIR/skip" ]]; then
+    grep -v -e '^\s*#' -e '^\s*$' "$MDIR/skip" | grep '^system/' | while read -r f; do
+      dst="/${f#system/}"
+      [[ -f $dst ]] || continue
+      if [[ $f == system/etc/plasmalogin.conf.d/10-autologin.conf ]] \
+         || sudo cmp -s "$REPO/$f" "$dst"; then
+        warn "Removing $dst (not used on $MACHINE)"; sudo rm -f "$dst"
+      fi
+    done || true
+  fi
   sudo restorecon -R /etc /usr/local/bin /usr/lib/systemd/system-sleep >/dev/null 2>&1 || true
 
   log "Apply: sysctl, zram, udev, tmpfiles, logind"

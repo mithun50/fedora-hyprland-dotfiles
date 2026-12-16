@@ -60,13 +60,16 @@ jobs:
 
       - name: Machine profiles
         run: |
-          # every path in a skip list must exist in the shared tree
+          # every path in a skip list must be a file in the shared home/ or system/ tree
           for m in machines/*/; do
-            grep -v -e '^\s*#' -e '^\s*$' "$m/skip" | while read -r f; do
-              [ -e "$f" ] || { echo "::error::$m/skip lists missing $f"; exit 1; }
+            [ -f "$m/machine.conf" ] || { echo "::error::$m has no machine.conf"; exit 1; }
+            { grep -v -e '^\s*#' -e '^\s*$' "$m/skip" 2>/dev/null || true; } | while read -r f; do
+              case "$f" in home/*|system/*) ;; *) echo "::error::$m/skip: $f is not under home/ or system/"; exit 1 ;; esac
+              [ -f "$f" ] || { echo "::error::$m/skip lists missing file $f"; exit 1; }
             done
           done
-          [ "$(MACHINE= bash scripts/machine.sh)" = hp ]   # no DMI on the runner -> default
+          [ "$(MACHINE= bash scripts/machine.sh 2>/dev/null)" = hp ]   # no DMI on the runner -> default
+          ! MACHINE=../x bash scripts/machine.sh 2>/dev/null           # unknown/path names are rejected
 
       - name: JSON valid
         run: |

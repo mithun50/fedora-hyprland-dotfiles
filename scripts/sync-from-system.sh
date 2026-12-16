@@ -12,6 +12,31 @@ echo "Machine: $MACHINE"
 # Repo paths this machine doesn't use (machines/<name>/skip)
 skipped() { [[ -f "$MDIR/skip" ]] && grep -v '^\s*#' "$MDIR/skip" | grep -xF "$1" >/dev/null; }
 
+# On a machine with its own profile, the shared files it skips or overrides keep the HP versions.
+# Snapshot them exactly as they are now (uncommitted edits included) and put them back at the end.
+SNAP=""
+if [[ -d "$MDIR" ]]; then
+  SNAP="$(mktemp -d)"
+  { grep -v -e '^\s*#' -e '^\s*$' "$MDIR/skip" 2>/dev/null || true
+    for t in home system; do
+      [[ -d "$MDIR/$t" ]] && (cd "$MDIR/$t" && find . -type f | sed "s|^\./|$t/|")
+    done
+  } | sort -u > "$SNAP/.list"
+  while read -r f; do
+    [[ -e "$REPO/$f" ]] && install -D -m "$(stat -c %a "$REPO/$f")" "$REPO/$f" "$SNAP/$f"
+  done < "$SNAP/.list"
+fi
+# Put the shared (HP) versions back exactly as they were. Also runs if the sync stops early.
+restore_snapshot() {
+  [[ -n $SNAP && -f "$SNAP/.list" ]] || return 0
+  local f
+  while read -r f; do
+    if [[ -e "$SNAP/$f" ]]; then install -D -m "$(stat -c %a "$SNAP/$f")" "$SNAP/$f" "$REPO/$f"
+    else rm -f "$REPO/$f"; fi
+  done < "$SNAP/.list"
+}
+[[ -n $SNAP ]] && trap 'restore_snapshot; rm -rf "$SNAP"' EXIT
+
 # --- home -------------------------------------------------------------
 mkdir -p "$H/.config/hypr" "$H/.config/caelestia" "$H/.config/fish/conf.d" \
          "$H/.config/fish/functions" "$H/.config/autostart" "$H/.local/bin" \
@@ -81,16 +106,13 @@ chmod +x "$S/usr/local/bin/power-profile-auto" "$S/usr/lib/systemd/system-sleep/
 
 # --- machine profile (not hp): its own files go to machines/<name>/ ------
 # The shared home/ and system/ keep the HP versions: files this machine overrides or
-# skips are put back from git, and the live copies of its own files go to machines/<name>/.
-if [[ -d "$MDIR" ]]; then
-  restore() { git -C "$REPO" ls-files --error-unmatch "$1" >/dev/null 2>&1 \
-                && git -C "$REPO" checkout -q HEAD -- "$1" || rm -f "$REPO/$1"; }
-  while read -r f; do [[ -n $f ]] && restore "$f"; done < <(grep -v -e '^\s*#' -e '^\s*$' "$MDIR/skip" 2>/dev/null)
+# skips are put back from the snapshot, and the live copies of its own files go to machines/<name>/.
+if [[ -n $SNAP ]]; then
+  restore_snapshot
   for t in home system; do
     [[ -d "$MDIR/$t" ]] || continue
     while read -r f; do
       f="${f#./}"; [[ $t == home ]] && live="$HOME/$f" || live="/$f"
-      [[ -e "$REPO/$t/$f" ]] && restore "$t/$f"
       if [[ -r "$live" ]]; then cp "$live" "$MDIR/$t/$f"
       elif sudo -n true 2>/dev/null; then sudo cat "$live" > "$MDIR/$t/$f"
       else echo "skip (not readable): $live" >&2; fi

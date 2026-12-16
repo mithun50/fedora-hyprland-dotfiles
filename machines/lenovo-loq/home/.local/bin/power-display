@@ -37,6 +37,12 @@ for m in json.load(sys.stdin):
   logger -t power-display "$OUT ${cur}Hz -> ${want}Hz ($(on_ac && echo AC || echo battery))"
 }
 
+# Find the Hyprland instance if the session didn't export it (newest socket wins)
+if [[ -z ${HYPRLAND_INSTANCE_SIGNATURE:-} ]]; then
+  d="$(ls -td "$XDG_RUNTIME_DIR"/hypr/*/ 2>/dev/null | head -1)"
+  [[ -n $d ]] && HYPRLAND_INSTANCE_SIGNATURE="$(basename "$d")" && export HYPRLAND_INSTANCE_SIGNATURE
+fi
+
 [[ "${1:-}" == apply ]] && { apply; exit 0; }
 
 apply

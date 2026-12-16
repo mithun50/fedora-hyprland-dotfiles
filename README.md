@@ -34,7 +34,8 @@ Steps (run in this order by default): `repos packages nvidia fonts caelestia sys
 
 Personal overrides live in `~/.config/caelestia/` and survive updates to the Caelestia dots:
 - `hypr-vars.lua`: apps (kitty, Firefox, VS Code, Dolphin), cursor, sleep key
-- `hypr-user.lua`: NVIDIA env, 125% scale, lid switch, lock at startup, Claude Code mouse push-to-talk
+- `hypr-user.lua`: 125% scale, lid switch, Claude Code mouse push-to-talk, VS Code fullscreen rule
+- `hypr-machine.lua`: per-laptop GPU env and lock at startup (from `home/` on the HP, `machines/<name>/home/` elsewhere)
 - `cli.json`: theme `postHook` → `theme-sync` (Qt/KDE/VS Code follow the colours)
 - `shell.json`: idle timeouts, lock wallpaper, quick toggles, launcher actions (Router/Hotspot added, Sleep removed because suspend is broken on this laptop)
 - `user-config.fish`: shell aliases, fzf

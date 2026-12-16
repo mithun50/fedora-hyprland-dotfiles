@@ -134,7 +134,7 @@ battery-care off          # charge to 100% (before a trip)
 battery-care on           # stop at ~80% (better for the battery when mostly plugged in)
 power-display apply       # set the panel rate for the charger state now (60 Hz on battery, 144 Hz on AC)
 journalctl --user -t power-display              # what it changed and when
-systemctl --user disable --now power-display    # keep 144 Hz on battery
+systemctl --user disable --now power-display && POWER_DISPLAY_BATTERY_HZ=144 power-display apply   # keep 144 Hz on battery
 ```
 
 Fn+Q cycles the power profile (quiet / balanced / performance), and the fan follows it. The RTX 3050 can't power off on this laptop (no iGPU), so on battery: lower the brightness, let it drop to 60 Hz (automatic), and close GPU-heavy apps like Discord when you're not using them.
