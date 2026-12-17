@@ -10,6 +10,7 @@
 #   ./install.sh <step>...  # run only some steps, e.g. ./install.sh system home
 #
 # Steps: repos packages nvidia fonts caelestia system home dev apps wallpapers git
+# Optional (not in the default run): face   (face unlock for the lock screen, see docs/USAGE.md)
 #
 # Safe to re-run: every step is idempotent. Run as your normal user (it uses sudo).
 set -euo pipefail
@@ -25,6 +26,7 @@ INTEL_GPU=1; AUTOLOGIN=1; USER_SERVICES=""; DESCRIPTION="HP, Intel iGPU + NVIDIA
 # shellcheck source=/dev/null
 [[ -f "$MDIR/machine.conf" ]] && source "$MDIR/machine.conf"
 ALL_STEPS=(repos packages nvidia fonts caelestia system home dev apps wallpapers git)
+OPTIONAL_STEPS=(face)   # only when named: ./install.sh face
 
 log()  { printf '\n\033[1;36m==> %s\033[0m\n' "$*"; }
 warn() { printf '\033[1;33m!! %s\033[0m\n' "$*"; }
@@ -163,6 +165,7 @@ step_system() {
   log "System config files -> / ($MACHINE)"
   tree_files system | while IFS=$'\t' read -r src f; do
     mode=644; [[ -x "$src" ]] && mode=755
+    [[ $f == etc/howdy/* ]] && continue   # face unlock config: installed by step_face, only if missing
     sudo install -Dm"$mode" "$src" "/$f"
   done
   [[ $AUTOLOGIN == 1 ]] && sudo sed -i "s/@USER@/$USER/" /etc/plasmalogin.conf.d/10-autologin.conf
@@ -356,9 +359,16 @@ step_git() {
 }
 
 # ---------------------------------------------------------------------------
+step_face() {
+  log "Face unlock for the lock screen (Howdy built from source; opt-in)"
+  sudo FACE_NO_ENROLL=1 "$REPO/scripts/install-face-unlock.sh" install
+  warn "Enroll your face (interactive, needs the camera): sudo $REPO/scripts/face-unlock-manage.sh"
+}
+
+# ---------------------------------------------------------------------------
 steps=("$@"); [[ ${#steps[@]} -gt 0 ]] || steps=("${ALL_STEPS[@]}")
 for s in "${steps[@]}"; do
-  declare -F "step_$s" >/dev/null || { echo "Unknown step: $s (valid: ${ALL_STEPS[*]})"; exit 1; }
+  declare -F "step_$s" >/dev/null || { echo "Unknown step: $s (valid: ${ALL_STEPS[*]} ${OPTIONAL_STEPS[*]})"; exit 1; }
   "step_$s"
 done
 

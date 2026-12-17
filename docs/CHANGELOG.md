@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-17
+### Added
+- **Face unlock for the lock screen** (opt-in: `./install.sh face`): `scripts/install-face-unlock.sh` builds Howdy (pinned `15329d6`) from source with a private Python 3.12 + pinned pip wheels, sha256-checked dlib models, and installs to `/opt/howdy`; it never touches `/etc/pam.d` (checked), so login, sudo and Plasma Login stay password-only. `scripts/face-unlock-manage.sh` + `facetool.py`: smart multi-angle enrollment, re-scan, rename, delete, test, match measurement, settings, multi-user. Tuned `/etc/howdy/config.ini` (`max_height = 480` fixes Howdy's enroll/compare resolution mismatch). Lock screen: face scan on Enter with an empty field and on wake, 3 tries
+
 ## 2026-12-15 (Lenovo LOQ)
 ### Added
 - **Machine profiles**: `scripts/machine.sh` detects the laptop from DMI (`hp` by default, `lenovo-loq` for the Lenovo LOQ 15ARP9). `install.sh` installs `home/` + `system/` minus `machines/<name>/skip`, with `machines/<name>/home` and `machines/<name>/system` on top; `INTEL_GPU`, `AUTOLOGIN` and `USER_SERVICES` come from `machines/<name>/machine.conf`. `sync-from-system.sh` keeps a machine's own files in its folder

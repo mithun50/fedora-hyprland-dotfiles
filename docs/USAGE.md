@@ -69,6 +69,49 @@ The choice is remembered, survives config reloads, and applies to screens you pl
 - `SUPER+SHIFT+L`: the same, without closing the lid
 - For long trips in a bag, **shut down**. Suspend isn't used (see [TROUBLESHOOTING](TROUBLESHOOTING.md#4-black-screen-after-waking-from-sleep--opening-the-lid))
 
+## Face unlock (optional)
+
+The lock screen can unlock with your face through [Howdy](https://github.com/boltgolt/howdy) and the laptop's webcam. It isn't part of the default install.
+
+**Install** (builds Howdy from source; about a minute):
+```
+./install.sh face                          # or: sudo scripts/install-face-unlock.sh  (installs and enrolls you)
+sudo scripts/face-unlock-manage.sh          # enroll / edit faces, settings
+```
+
+**Manage faces** with `sudo scripts/face-unlock-manage.sh [user]`:
+
+| Option | What it does |
+|---|---|
+| 1 | List saved faces |
+| 2 | Add a face, **smart** (recommended): guided ~12 s scan (straight, left/right, up/down, relaxed); keeps 15–20 different frames as one face |
+| 2b | Add a face, classic: one frame (`howdy add`) |
+| 3 | Re-scan (edit) a face: replaces one saved face with a fresh smart scan, keeping its label |
+| 4 / 5 / 6 | Rename / delete one / delete all faces |
+| 7 | Test: one scan exactly like the lock screen does it |
+| 7b | **Measure**: your best match distance vs the cut-off, plus how far apart your saved faces are |
+| 8 | Settings: scan time, strictness (`certainty`, lower = stricter), camera, darkness cut-off, on/off, lock screen options |
+| 9 | Switch user |
+
+Add one face per look that differs a lot (glasses, beard, night light). **Several users**: each one enrolls separately (`sudo scripts/install-face-unlock.sh add <user>`, or option 9); a user's faces only unlock that user's session.
+
+**How the lock screen uses it** (`shell.json` → `lock`: `enableFaceAuth`, `triggerFaceAuthOnWake`, `maxFaceAuthTries: 3`):
+
+| When | What happens |
+|---|---|
+| You lock (`SUPER+L`, lid, idle) | No scan (it would unlock again straight away) |
+| Enter on the empty password field | Scans for up to 3 s. **This is the main trigger** |
+| Waking from suspend | Scans automatically. Suspend is off on these laptops, so this rarely happens |
+| You start typing | The scan stops; your password works as always |
+| 3 scans without a match | Password only until the next unlock |
+| Lid closed | No scan (Howdy skips it) |
+
+Cost: about 1.5 CPU cores for up to 3 s and ~95 MB during a scan, nothing when idle (Howdy has no daemon).
+
+**Security:** this webcam is a plain RGB camera without IR or depth, so a good photo of you can probably unlock it. Use it for convenience, not as strong protection. By design only Caelestia's lock screen uses it: **login, `sudo` and the Plasma Login screen stay password-only**, and the installer refuses to continue if anything in `/etc/pam.d` changes. Face data is in `/etc/howdy/models/<user>.dat`, readable only by root and that user, and never goes into git.
+
+**Remove:** `sudo scripts/install-face-unlock.sh uninstall` (asks before deleting saved faces).
+
 ## Router mode / hotspot
 
 **Quickest:** hover the **hotspot icon** in the left bar (below Bluetooth) for an on/off switch and status, or use the **Hotspot** button in Quick toggles (utilities panel). The bar icon is filled when you're sharing.

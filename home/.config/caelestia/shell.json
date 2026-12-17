@@ -41,7 +41,10 @@
         }
     },
     "lock": {
-        "useWallpaper": true
+        "useWallpaper": true,
+        "enableFaceAuth": true,
+        "triggerFaceAuthOnWake": true,
+        "maxFaceAuthTries": 3
     },
     "launcher": {
         "actions": [

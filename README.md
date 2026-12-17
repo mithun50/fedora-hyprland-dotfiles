@@ -30,6 +30,7 @@ Steps (run in this order by default): `repos packages nvidia fonts caelestia sys
 | Scaling | 125%, the same as Windows' default on a 15.6" 1080p panel |
 | Login | Plasma Login auto-logs into Hyprland, then Caelestia locks right away (the LUKS passphrase still protects boot) |
 | Lock screen | Caelestia lock using the current wallpaper |
+| Face unlock | Optional (`./install.sh face`): Howdy built from source, lock screen only; login and sudo stay password-only. See [USAGE](docs/USAGE.md#face-unlock-optional) |
 | Settings GUI | `hyprmod` (GTK4) writes to `~/.config/hypr/hyprland-gui.lua` |
 
 Personal overrides live in `~/.config/caelestia/` and survive updates to the Caelestia dots:
@@ -37,7 +38,7 @@ Personal overrides live in `~/.config/caelestia/` and survive updates to the Cae
 - `hypr-user.lua`: 125% scale, lid switch, Claude Code mouse push-to-talk, VS Code fullscreen rule
 - `hypr-machine.lua`: per-laptop GPU env and lock at startup (from `home/` on the HP, `machines/<name>/home/` elsewhere)
 - `cli.json`: theme `postHook` → `theme-sync` (Qt/KDE/VS Code follow the colours)
-- `shell.json`: idle timeouts, lock wallpaper, quick toggles, launcher actions (Router/Hotspot added, Sleep removed because suspend is broken on this laptop)
+- `shell.json`: idle timeouts, lock wallpaper and face unlock, quick toggles, launcher actions (Router/Hotspot added, Sleep removed because suspend is broken on this laptop)
 - `user-config.fish`: shell aliases, fzf
 
 fish doesn't read `~/.bashrc`, so `~/.config/fish/conf.d/local-bin.fish` adds `~/.local/bin` and `~/bin` to fish's PATH. That's where `claude` and other user-installed tools live.

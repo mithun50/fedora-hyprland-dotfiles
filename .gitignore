@@ -2,3 +2,13 @@
 .DS_Store
 __pycache__/
 *.swp
+
+# Face unlock: never commit face data or build output
+*.dat
+*.dat.bz2
+system/etc/howdy/models/
+face-unlock-build*/
+stage/
+wheels/
+*.whl
+python/cpython-*/
