@@ -54,7 +54,7 @@ cp "$HOME/.config/fish/functions/"*.fish "$H/.config/fish/functions/"
 for f in "$HOME/.config/autostart/"*.desktop; do
   grep -qx 'Hidden=true' "$f" && install -m644 "$f" "$H/.config/autostart/"
 done
-for b in nvidia-run hotspot router-panel look-panel theme theme-sync wallpapers-import fanctl minimize display-mode; do cp "$HOME/.local/bin/$b" "$H/.local/bin/"; done
+for b in nvidia-run hotspot router-panel look-panel theme theme-sync wallpapers-import fanctl minimize display-mode face-panel; do cp "$HOME/.local/bin/$b" "$H/.local/bin/"; done
 mkdir -p "$H/.config/systemd/user"
 cp "$HOME/.config/systemd/user/wallpaper-rotate."{service,timer} "$H/.config/systemd/user/"
 cp "$HOME/.config/caelestia/cli.json" "$H/.config/caelestia/"
@@ -84,6 +84,8 @@ sys_files=(
   /etc/NetworkManager/conf.d/20-wifi-powersave-off.conf
   /etc/NetworkManager/dispatcher.d/50-hotspot-follow
   /etc/systemd/system/sharing-firewall.service
+  /usr/local/libexec/face-unlock-helper
+  /usr/share/polkit-1/actions/io.github.mithun50.faceunlock.policy
 )
 # never synced: /etc/hotspot/hotspot.conf (holds the hotspot password)
 for f in "${sys_files[@]}"; do
@@ -102,6 +104,7 @@ if ! skipped "system$AL"; then
 fi
 chmod +x "$S/usr/local/bin/power-profile-auto" "$S/usr/lib/systemd/system-sleep/50-hyprland-wake-screen" \
   "$S/usr/local/libexec/hotspot-ap" "$S/usr/local/libexec/sharing-firewall" \
+  "$S/usr/local/libexec/face-unlock-helper" \
   "$S/etc/NetworkManager/dispatcher.d/50-hotspot-follow"
 
 # --- machine profile (not hp): its own files go to machines/<name>/ ------

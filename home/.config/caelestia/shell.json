@@ -121,6 +121,14 @@
                 ]
             },
             {
+                "name": "Face unlock",
+                "icon": "face",
+                "description": "Saved faces, test, camera and lock screen settings",
+                "command": [
+                    "face-panel"
+                ]
+            },
+            {
                 "name": "Dynamic colours",
                 "icon": "auto_awesome",
                 "description": "Colour the whole desktop from the wallpaper",
@@ -311,6 +319,10 @@
             },
             {
                 "id": "mirrorScreen",
+                "enabled": true
+            },
+            {
+                "id": "faceUnlock",
                 "enabled": true
             },
             {

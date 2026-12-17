@@ -76,10 +76,29 @@ The lock screen can unlock with your face through [Howdy](https://github.com/bol
 **Install** (builds Howdy from source; about a minute):
 ```
 ./install.sh face                          # or: sudo scripts/install-face-unlock.sh  (installs and enrolls you)
-sudo scripts/face-unlock-manage.sh          # enroll / edit faces, settings
 ```
+Then add your face in the **Face unlock app**.
 
-**Manage faces** with `sudo scripts/face-unlock-manage.sh [user]`:
+### Face unlock app
+
+Open it from any of these:
+
+| Where | How |
+|---|---|
+| Quick toggles (right sidebar) | **Face** toggle: lit = face unlock is on. Click to turn it on/off. Before anything is set up (not installed, or no faces saved) it opens the app instead |
+| Settings | Caelestia Settings → **Face unlock** (status, lock screen options, buttons into the app). From a terminal: `caelestia shell nexus openPage "Face unlock"` |
+| Launcher | `>Face unlock` |
+| Terminal | `face-panel` (faces) or `face-panel settings` |
+
+**Faces tab:** the on/off switch, your saved faces (re-scan, rename, delete each, or delete all), **+** to add one (a guided ~12 s scan with a progress bar: look straight, turn left/right, tilt up/down, relax), **Test recognition** and **Measure match quality**. With more than one login user there's a user picker.
+
+**Settings tab:**
+- *Lock screen* (saved in your `shell.json`, no password): use face unlock, scan when waking, tries before password only. These are the same settings as on the Settings → Face unlock page.
+- *Camera & recognition* (system-wide `/etc/howdy/config.ini`): scan time, strictness, camera, darkness cut-off, recognition on/off for everyone. **Apply** asks for your admin password.
+
+Adding, re-scanning, renaming or deleting faces and applying camera settings go through `pkexec /usr/local/libexec/face-unlock-helper` (polkit action `io.github.mithun50.faceunlock.manage`). That asks for your admin password, remembered for a few minutes. The helper only runs fixed commands and checks every argument. Viewing your own faces, testing and measuring run as you without a password.
+
+**Terminal alternative:** `sudo scripts/face-unlock-manage.sh [user]` has the same features as a text menu:
 
 | Option | What it does |
 |---|---|

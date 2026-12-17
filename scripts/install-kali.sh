@@ -160,7 +160,7 @@ phase_fonts() {
 # ---------------------------------------------------------------- system ---
 phase_system() {
   log "System configs: repo system/ minus HP/Fedora-only files, plus kali/ overrides"
-  local skip='^\./(etc/modprobe\.d/rtw89\.conf|etc/systemd/logind\.conf\.d/10-lid-lock\.conf|usr/lib/systemd/system-sleep/50-hyprland-wake-screen|etc/plasmalogin\.conf\.d/.*|etc/yum\.repos\.d/.*|etc/NetworkManager/conf\.d/20-wifi-powersave-off\.conf|usr/local/libexec/sharing-firewall|etc/systemd/system/sharing-firewall\.service|etc/udev/rules\.d/99-hp-fan-control\.rules|etc/howdy/.*)$'
+  local skip='^\./(etc/modprobe\.d/rtw89\.conf|etc/systemd/logind\.conf\.d/10-lid-lock\.conf|usr/lib/systemd/system-sleep/50-hyprland-wake-screen|etc/plasmalogin\.conf\.d/.*|etc/yum\.repos\.d/.*|etc/NetworkManager/conf\.d/20-wifi-powersave-off\.conf|usr/local/libexec/sharing-firewall|etc/systemd/system/sharing-firewall\.service|etc/udev/rules\.d/99-hp-fan-control\.rules|etc/howdy/.*|usr/local/libexec/face-unlock-helper|usr/share/polkit-1/actions/io\.github\.mithun50\.faceunlock\.policy)$'
   for base in "$REPO/system" "$KALI/system"; do
     [[ -d $base ]] || continue
     ( cd "$base" && find . -type f | grep -Ev "$skip" ) | while read -r f; do

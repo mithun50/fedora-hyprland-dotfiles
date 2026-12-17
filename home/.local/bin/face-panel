@@ -1,0 +1,591 @@
+#!/usr/bin/env python3
+"""Face unlock: manage saved faces and settings for the Caelestia lock screen's face unlock
+(Howdy, installed by scripts/install-face-unlock.sh). GTK4 + libadwaita.
+
+  face-panel             faces
+  face-panel settings    settings
+
+Reading your own faces, testing and measuring run as you. Adding, changing or removing
+faces and camera settings go through pkexec /usr/local/libexec/face-unlock-helper
+(admin password, remembered for a few minutes). Lock screen options live in your
+~/.config/caelestia/shell.json ("lock" section) and need no password.
+"""
+import json
+import os
+import pwd
+import subprocess
+import sys
+import threading
+import time
+
+import gi
+
+gi.require_version("Gtk", "4.0")
+gi.require_version("Adw", "1")
+from gi.repository import Adw, Gio, GLib, Gtk  # noqa: E402
+
+APP_ID = "io.github.mithun50.FaceUnlock"
+PY = "/opt/howdy/venv/bin/python3"
+COMPARE = "/opt/howdy/lib/howdy/compare.py"
+TOOL = "/opt/howdy/lib/facetool.py"
+HELPER = "/usr/local/libexec/face-unlock-helper"
+CFG = "/etc/howdy/config.ini"
+MODELS = "/etc/howdy/models"
+SHELL_JSON = os.path.expanduser("~/.config/caelestia/shell.json")
+ME = pwd.getpwuid(os.getuid()).pw_name
+REPO_CANDIDATES = [os.path.expanduser("~/fedora-hyprland-dotfiles")]
+LOCK_DEFAULTS = {"enableFaceAuth": True, "triggerFaceAuthOnWake": True, "maxFaceAuthTries": 3}
+ENROLL_STEPS = 4          # facetool enroll: 4 guided steps of 3 s
+COMPARE_CODES = {0: "Match — face unlock works", 10: "No faces saved",
+                 11: "No match (timed out)", 13: "Too dark for the camera"}
+
+
+def installed():
+    return os.access(PY, os.X_OK) and os.path.exists(COMPARE) and os.path.exists(HELPER)
+
+
+def read_config():
+    vals = {}
+    try:
+        with open(CFG) as f:
+            for line in f:
+                if "=" in line and not line.lstrip().startswith(("#", "[")):
+                    k, v = line.split("=", 1)
+                    vals.setdefault(k.strip(), v.strip())
+    except OSError:
+        pass
+    return vals
+
+
+def read_lock():
+    try:
+        with open(SHELL_JSON) as f:
+            lock = json.load(f).get("lock", {})
+    except (OSError, ValueError):
+        lock = {}
+    return {k: lock.get(k, v) for k, v in LOCK_DEFAULTS.items()}
+
+
+def write_lock(key, value):
+    with open(SHELL_JSON) as f:
+        d = json.load(f)
+    d.setdefault("lock", {})[key] = value
+    tmp = SHELL_JSON + ".tmp"
+    with open(tmp, "w") as f:
+        json.dump(d, f, indent=4)
+        f.write("\n")
+    os.replace(tmp, SHELL_JSON)
+
+
+def login_users():
+    out = []
+    for p in pwd.getpwall():
+        if 1000 <= p.pw_uid < 60000 and p.pw_shell not in ("/sbin/nologin", "/usr/sbin/nologin", "/bin/false"):
+            out.append(p.pw_name)
+    return sorted(out, key=lambda u: (u != ME, u))
+
+
+def cameras():
+    cams = []
+    base = "/sys/class/video4linux"
+    try:
+        for n in sorted(os.listdir(base), key=lambda s: int(s[5:]) if s[5:].isdigit() else 99):
+            try:
+                with open(f"{base}/{n}/name") as f:
+                    name = f.read().strip()
+                with open(f"{base}/{n}/index") as f:
+                    if f.read().strip() != "0":      # skip metadata nodes
+                        continue
+            except OSError:
+                name = n
+            cams.append((f"/dev/{n}", name.split(":")[0].strip() or name))   # "X: X" (cut at 32 chars) -> "X"
+    except OSError:
+        pass
+    return cams
+
+
+def own_faces():
+    try:
+        with open(f"{MODELS}/{ME}.dat") as f:
+            m = json.load(f)
+    except FileNotFoundError:
+        return []
+    return [{"id": e["id"], "label": e["label"], "time": e["time"], "samples": len(e["data"])} for e in m]
+
+
+def helper(*args):
+    p = subprocess.run(["pkexec", HELPER, *args], capture_output=True, text=True)
+    if p.returncode == 126:
+        return False, "Cancelled"
+    msg = (p.stdout if p.returncode == 0 else p.stderr or p.stdout).strip()
+    return p.returncode == 0, msg.removeprefix("error: ")
+
+
+def ago(ts):
+    return time.strftime("%d %b %Y, %H:%M", time.localtime(ts))
+
+
+class FaceWindow(Adw.ApplicationWindow):
+    def __init__(self, app, page):
+        super().__init__(application=app, title="Face unlock", default_width=620, default_height=780)
+        self.user = ME
+        self.busy = False
+        self.toasts = Adw.ToastOverlay()
+        self.set_content(self.toasts)
+        if not installed():
+            self.toasts.set_child(self.not_installed())
+            return
+
+        view = Adw.ToolbarView()
+        self.stack = Adw.ViewStack()
+        header = Adw.HeaderBar()
+        header.set_title_widget(Adw.ViewSwitcher(stack=self.stack, policy=Adw.ViewSwitcherPolicy.WIDE))
+        view.add_top_bar(header)
+
+        # Scan progress (shown while the camera is in use)
+        self.scan_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6,
+                                margin_start=18, margin_end=18, margin_top=10, margin_bottom=10)
+        self.scan_title = Gtk.Label(xalign=0, css_classes=["title-3"], wrap=True)
+        self.scan_bar = Gtk.ProgressBar()
+        self.scan_box.append(self.scan_title)
+        self.scan_box.append(self.scan_bar)
+        self.scan_reveal = Gtk.Revealer(child=self.scan_box, reveal_child=False)
+        view.add_top_bar(self.scan_reveal)
+
+        self.stack.add_titled_with_icon(self.faces_page(), "faces", "Faces", "avatar-default-symbolic")
+        self.stack.add_titled_with_icon(self.settings_page(), "settings", "Settings", "emblem-system-symbolic")
+        view.set_content(self.stack)
+        self.toasts.set_child(view)
+        self.stack.set_visible_child_name(page)
+        self.refresh()
+
+    # ------------------------------------------------------------ not installed ---
+    def not_installed(self):
+        repo = next((r for r in REPO_CANDIDATES if os.path.exists(f"{r}/scripts/install-face-unlock.sh")), None)
+        cmd = f"sudo {repo}/scripts/install-face-unlock.sh" if repo else "sudo scripts/install-face-unlock.sh"
+        page = Adw.StatusPage(icon_name="camera-web-symbolic", title="Face unlock isn't installed",
+                              description=f"It builds Howdy from source (about a minute), then asks you to "
+                                          f"look at the camera to save your face.\n\n<tt>{cmd}</tt>")
+        if repo:
+            btn = Gtk.Button(label="Install in a terminal", halign=Gtk.Align.CENTER,
+                             css_classes=["pill", "suggested-action"])
+            btn.connect("clicked", lambda *_: subprocess.Popen(
+                ["kitty", "--hold", "sh", "-c", cmd]))
+            page.set_child(btn)
+        tv = Adw.ToolbarView()
+        tv.add_top_bar(Adw.HeaderBar())
+        tv.set_content(page)
+        return tv
+
+    # ------------------------------------------------------------------ faces ---
+    def faces_page(self):
+        page = Adw.PreferencesPage()
+
+        status = Adw.PreferencesGroup()
+        self.status_row = Adw.SwitchRow(title="Unlock the lock screen with my face")
+        self.status_row.connect("notify::active", self.on_lock_switch, "enableFaceAuth")
+        status.add(self.status_row)
+        page.add(status)
+
+        users = login_users()
+        if len(users) > 1:
+            ug = Adw.PreferencesGroup(title="User", description="Each user has their own faces; "
+                                      "they only unlock that user's session")
+            self.user_row = Adw.ComboRow(title="Faces of", model=Gtk.StringList.new(users))
+            self.user_row.connect("notify::selected", lambda r, _: self.set_user(users[r.get_selected()]))
+            ug.add(self.user_row)
+            page.add(ug)
+
+        self.faces_group = Adw.PreferencesGroup(title="Saved faces",
+                                                description="Add one face per look that differs a lot "
+                                                            "(glasses, beard, night light)")
+        add = Gtk.Button(icon_name="list-add-symbolic", tooltip_text="Add a face",
+                         css_classes=["flat"], valign=Gtk.Align.CENTER)
+        add.connect("clicked", self.on_add)
+        self.faces_group.set_header_suffix(add)
+        self.face_rows = []
+        page.add(self.faces_group)
+
+        check = Adw.PreferencesGroup(title="Check")
+        self.test_row = Adw.ButtonRow(title="Test recognition", start_icon_name="camera-web-symbolic")
+        self.test_row.connect("activated", self.on_test)
+        self.measure_row = Adw.ButtonRow(title="Measure match quality", start_icon_name="find-location-symbolic")
+        self.measure_row.connect("activated", self.on_measure)
+        self.result_row = Adw.ActionRow(title="Result", subtitle="Look at the camera after pressing a button",
+                                        subtitle_selectable=True)
+        for w in (self.test_row, self.measure_row, self.result_row):
+            check.add(w)
+        page.add(check)
+
+        info = Adw.PreferencesGroup(title="Security")
+        info.add(Adw.ActionRow(
+            title="Convenience, not strong protection",
+            subtitle="This webcam has no IR or depth sensor, so a good photo of you can probably unlock it. "
+                     "Only the lock screen uses face unlock: login, sudo and the login screen always need "
+                     "your password. Face data stays in /etc/howdy/models, readable only by root and you."))
+        page.add(info)
+        return page
+
+    def set_user(self, user):
+        self.user = user
+        self.refresh()
+
+    def refresh(self):
+        lock = read_lock()
+        cfg = read_config()
+        self.updating = True
+        self.status_row.set_active(bool(lock["enableFaceAuth"]))
+        self.lock_row.set_active(bool(lock["enableFaceAuth"]))
+        self.wake_row.set_active(bool(lock["triggerFaceAuthOnWake"]))
+        self.tries_row.set_value(int(lock["maxFaceAuthTries"]))
+        self.load_config(cfg)
+        self.updating = False
+        own = self.user == ME
+        self.test_row.set_sensitive(own and not self.busy)
+        self.measure_row.set_sensitive(own and not self.busy)
+        if own:
+            self.show_faces(own_faces())
+        else:
+            self.show_faces(None)
+            self.run_bg(lambda: helper("list", self.user), self.after_list)
+
+    def after_list(self, res):
+        ok, msg = res
+        if ok:
+            self.show_faces(json.loads(msg or "[]"))
+        else:
+            self.toast(msg)
+
+    def show_faces(self, faces):
+        for r in self.face_rows:
+            self.faces_group.remove(r)
+        self.face_rows = []
+        if faces is None:
+            rows = [Adw.ActionRow(title="Loading…", subtitle="Needs your admin password for another user")]
+        elif not faces:
+            rows = [Adw.ActionRow(title="No faces saved yet", subtitle="Press + and look at the camera for ~12 s")]
+        else:
+            rows = []
+            for f in faces:
+                row = Adw.ActionRow(title=GLib.markup_escape_text(f["label"]),
+                                    subtitle=f"{f['samples']} sample{'' if f['samples'] == 1 else 's'} · added {ago(f['time'])}")
+                row.add_prefix(Gtk.Image(icon_name="avatar-default-symbolic"))
+                for icon, tip, cb in (("view-refresh-symbolic", "Re-scan this face", self.on_rescan),
+                                      ("document-edit-symbolic", "Rename", self.on_rename),
+                                      ("user-trash-symbolic", "Delete", self.on_delete)):
+                    b = Gtk.Button(icon_name=icon, tooltip_text=tip, valign=Gtk.Align.CENTER,
+                                   css_classes=["flat"])
+                    b.connect("clicked", cb, f)
+                    b.set_sensitive(not self.busy)
+                    row.add_suffix(b)
+                rows.append(row)
+            if len(faces) > 1:
+                clear = Adw.ButtonRow(title="Delete all faces", css_classes=["destructive-action"])
+                clear.connect("activated", self.on_clear)
+                rows.append(clear)
+        for r in rows:
+            self.faces_group.add(r)
+            self.face_rows.append(r)
+
+    # actions -------------------------------------------------------------------
+    def ask_label(self, heading, initial, done):
+        dlg = Adw.AlertDialog(heading=heading, body="A short name, e.g. “me”, “glasses”, “night”.")
+        entry = Gtk.Entry(text=initial, max_length=24, activates_default=True)
+        dlg.set_extra_child(entry)
+        dlg.add_response("cancel", "Cancel")
+        dlg.add_response("ok", "Continue")
+        dlg.set_response_appearance("ok", Adw.ResponseAppearance.SUGGESTED)
+        dlg.set_default_response("ok")
+
+        def resp(_d, r):
+            label = entry.get_text().strip()
+            if r == "ok" and label:
+                done(label)
+        dlg.connect("response", resp)
+        dlg.present(self)
+
+    def on_add(self, *_):
+        self.ask_label("Add a face", "me" if not self.face_rows else "", self.enroll)
+
+    def enroll(self, label, rescan_id=None):
+        args = ["rescan", self.user, str(rescan_id)] if rescan_id is not None else ["enroll", self.user, label]
+        self.set_busy(True, "Enter your password, then look at the camera…")
+        done_steps = [0]
+
+        def work():
+            p = subprocess.Popen(["pkexec", HELPER, *args], stdout=subprocess.PIPE,
+                                 stderr=subprocess.STDOUT, text=True, bufsize=1)
+            last = ""
+            for line in p.stdout:
+                line = line.strip()
+                if line.startswith("->"):
+                    done_steps[0] += 1
+                    GLib.idle_add(self.scan_step, line[2:].strip(), done_steps[0])
+                if line:
+                    last = line
+            p.wait()
+            return p.returncode, last
+        self.run_bg(work, self.after_enroll)
+
+    def scan_step(self, text, n):
+        self.scan_title.set_text(f"{n}/{ENROLL_STEPS}  {text}")
+        self.scan_bar.set_fraction((n - 1) / ENROLL_STEPS)
+        if not hasattr(self, "_pulse") or not self._pulse:
+            self._pulse = GLib.timeout_add(150, self.tick)
+        self._step_start = time.monotonic()
+        self._step_n = n
+        return False
+
+    def tick(self):
+        if not self.busy:
+            self._pulse = None
+            return False
+        frac = min(1.0, (time.monotonic() - self._step_start) / 3.0)
+        self.scan_bar.set_fraction((self._step_n - 1 + frac) / ENROLL_STEPS)
+        return True
+
+    def after_enroll(self, res):
+        rc, msg = res
+        self.set_busy(False)
+        if rc == 126:
+            self.toast("Cancelled")
+        else:
+            self.toast(msg.strip() or ("Saved" if rc == 0 else "Failed"))
+        self.refresh()
+
+    def on_rescan(self, _b, face):
+        self.enroll(face["label"], rescan_id=face["id"])
+
+    def on_rename(self, _b, face):
+        self.ask_label("Rename face", face["label"], lambda label: self.admin(
+            ["rename", self.user, str(face["id"]), label]))
+
+    def on_delete(self, _b, face):
+        self.confirm(f"Delete “{face['label']}”?", "It can no longer unlock the screen.",
+                     lambda: self.admin(["remove", self.user, str(face["id"])]))
+
+    def on_clear(self, *_):
+        self.confirm(f"Delete all faces of {self.user}?", "Face unlock stops working for this user "
+                     "until a face is added again.", lambda: self.admin(["clear", self.user]))
+
+    def confirm(self, heading, body, yes):
+        dlg = Adw.AlertDialog(heading=heading, body=body)
+        dlg.add_response("cancel", "Cancel")
+        dlg.add_response("yes", "Delete")
+        dlg.set_response_appearance("yes", Adw.ResponseAppearance.DESTRUCTIVE)
+        dlg.connect("response", lambda _d, r: r == "yes" and yes())
+        dlg.present(self)
+
+    def admin(self, args, after=None):
+        self.set_busy(True)
+
+        def done(res):
+            self.set_busy(False)
+            ok, msg = res
+            self.toast(msg or ("Done" if ok else "Failed"))
+            (after or self.refresh)()
+        self.run_bg(lambda: helper(*args), done)
+
+    def on_test(self, *_):
+        timeout = read_config().get("timeout", "3")
+        self.set_busy(True, f"Look at the camera (up to {timeout} s)…", pulse=True)
+
+        def work():
+            p = subprocess.run([PY, "-I", COMPARE, ME], capture_output=True)
+            return p.returncode
+
+        def done(rc):
+            self.set_busy(False)
+            text = COMPARE_CODES.get(rc, f"Failed (code {rc})")
+            self.result_row.set_title("Test")
+            self.result_row.set_subtitle(text)
+            self.toast(text)
+        self.run_bg(work, done)
+
+    def on_measure(self, *_):
+        self.set_busy(True, "Look at the camera (4 s)…", pulse=True)
+
+        def work():
+            p = subprocess.run([PY, "-I", TOOL, "measure", ME], capture_output=True, text=True)
+            return "\n".join(line.strip() for line in (p.stdout + p.stderr).splitlines()
+                             if line.strip() and "Look at the camera" not in line)
+
+        def done(text):
+            self.set_busy(False)
+            self.result_row.set_title("Measure (lower distance = better match)")
+            self.result_row.set_subtitle(GLib.markup_escape_text(text or "No result"))
+        self.run_bg(work, done)
+
+    # --------------------------------------------------------------- settings ---
+    def settings_page(self):
+        page = Adw.PreferencesPage()
+
+        lock = Adw.PreferencesGroup(title="Lock screen", description="Saved in Caelestia's shell.json; no password needed")
+        self.lock_row = Adw.SwitchRow(title="Use face unlock", subtitle="Press Enter on the empty password field to scan")
+        self.lock_row.connect("notify::active", self.on_lock_switch, "enableFaceAuth")
+        self.wake_row = Adw.SwitchRow(title="Scan when waking from sleep")
+        self.wake_row.connect("notify::active", self.on_lock_switch, "triggerFaceAuthOnWake")
+        self.tries_row = Adw.SpinRow.new_with_range(1, 10, 1)
+        self.tries_row.set_title("Tries before password only")
+        self.tries_row.connect("notify::value", self.on_tries)
+        for w in (self.lock_row, self.wake_row, self.tries_row):
+            lock.add(w)
+        page.add(lock)
+
+        cam = Adw.PreferencesGroup(title="Camera &amp; recognition",
+                                   description="System-wide (/etc/howdy/config.ini); applying asks for your admin password")
+        self.timeout_row = Adw.SpinRow.new_with_range(1, 10, 1)
+        self.timeout_row.set_title("Scan time (seconds)")
+        self.cert_row = Adw.SpinRow.new_with_range(2.0, 6.0, 0.1)
+        self.cert_row.set_digits(1)
+        self.cert_row.set_title("Strictness")
+        self.cert_row.set_subtitle("Lower = stricter. 3.5 is the default; raise it a little if you're often not recognised")
+        self.cams = cameras()
+        self.cam_row = Adw.ComboRow(title="Camera", model=Gtk.StringList.new(
+            [f"{n} ({d})" for d, n in self.cams] or ["No camera found"]))
+        self.dark_row = Adw.SpinRow.new_with_range(0, 100, 5)
+        self.dark_row.set_title("Darkness cut-off (%)")
+        self.dark_row.set_subtitle("Frames darker than this are skipped")
+        self.on_row = Adw.SwitchRow(title="Face recognition enabled",
+                                    subtitle="Off turns Howdy off for every user")
+        for w in (self.timeout_row, self.cert_row, self.cam_row, self.dark_row, self.on_row):
+            cam.add(w)
+        self.apply_btn = Gtk.Button(label="Apply", css_classes=["suggested-action"], valign=Gtk.Align.CENTER,
+                                    sensitive=False)
+        self.apply_btn.connect("clicked", self.on_apply)
+        cam.set_header_suffix(self.apply_btn)
+        for w, sig in ((self.timeout_row, "notify::value"), (self.cert_row, "notify::value"),
+                       (self.cam_row, "notify::selected"), (self.dark_row, "notify::value"),
+                       (self.on_row, "notify::active")):
+            w.connect(sig, self.on_cfg_changed)
+        page.add(cam)
+
+        more = Adw.PreferencesGroup(title="More")
+        for title, sub, cb in (
+                ("Caelestia settings", "Face unlock page in the shell's Settings", self.open_shell_settings),
+                ("Full Howdy config", CFG, lambda *_: Gio.AppInfo.launch_default_for_uri(f"file://{CFG}", None))):
+            r = Adw.ActionRow(title=title, subtitle=sub, activatable=True)
+            r.add_suffix(Gtk.Image(icon_name="adw-external-link-symbolic"))
+            r.connect("activated", cb)
+            more.add(r)
+        page.add(more)
+        return page
+
+    def load_config(self, cfg):
+        self.cfg = cfg
+        self.timeout_row.set_value(float(cfg.get("timeout", 3)))
+        self.cert_row.set_value(float(cfg.get("certainty", 3.5)))
+        dev = cfg.get("device_path", "/dev/video0")
+        idx = next((i for i, (d, _) in enumerate(self.cams) if d == dev), 0)
+        self.cam_row.set_selected(idx)
+        self.dark_row.set_value(float(cfg.get("dark_threshold", 60)))
+        self.on_row.set_active(cfg.get("disabled", "false") != "true")
+        self.apply_btn.set_sensitive(False)
+
+    def wanted_config(self):
+        want = {"timeout": str(int(self.timeout_row.get_value())),
+                "certainty": f"{self.cert_row.get_value():.1f}",
+                "dark_threshold": str(int(self.dark_row.get_value())),
+                "disabled": "false" if self.on_row.get_active() else "true"}
+        if self.cams:
+            want["device_path"] = self.cams[self.cam_row.get_selected()][0]
+        cur = dict(self.cfg)
+        if "certainty" in cur:
+            try:
+                cur["certainty"] = f"{float(cur['certainty']):.1f}"
+            except ValueError:
+                pass
+        return {k: v for k, v in want.items() if cur.get(k) != v}
+
+    def on_cfg_changed(self, *_):
+        if not getattr(self, "updating", False):
+            self.apply_btn.set_sensitive(bool(self.wanted_config()) and not self.busy)
+
+    def on_apply(self, *_):
+        changes = self.wanted_config()
+        self.set_busy(True)
+
+        def work():
+            for k, v in changes.items():
+                ok, msg = helper("set", k, v)
+                if not ok:
+                    return False, msg
+            return True, "Settings applied"
+
+        def done(res):
+            self.set_busy(False)
+            self.toast(res[1])
+            self.refresh()
+        self.run_bg(work, done)
+
+    def on_lock_switch(self, row, _p, key):
+        if getattr(self, "updating", False):
+            return
+        try:
+            write_lock(key, row.get_active())
+        except (OSError, ValueError) as e:
+            self.toast(f"Couldn't save: {e}")
+        self.refresh()
+
+    def on_tries(self, row, _p):
+        if not getattr(self, "updating", False):
+            try:
+                write_lock("maxFaceAuthTries", int(row.get_value()))
+            except (OSError, ValueError) as e:
+                self.toast(f"Couldn't save: {e}")
+
+    def open_shell_settings(self, *_):
+        subprocess.Popen(["caelestia", "shell", "nexus", "openPage", "Face unlock"],
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+    # ---------------------------------------------------------------- helpers ---
+    def set_busy(self, busy, scan_text=None, pulse=False):
+        self.busy = busy
+        if busy and scan_text:
+            self.scan_title.set_text(scan_text)
+            self.scan_bar.set_fraction(0)
+            self.scan_reveal.set_reveal_child(True)
+            if pulse:
+                self._pulse_id = GLib.timeout_add(120, lambda: self.busy and (self.scan_bar.pulse() or True))
+        elif not busy:
+            self.scan_reveal.set_reveal_child(False)
+        own = self.user == ME
+        self.test_row.set_sensitive(own and not busy)
+        self.measure_row.set_sensitive(own and not busy)
+        self.apply_btn.set_sensitive(not busy and bool(self.wanted_config()))
+        for r in self.face_rows:
+            r.set_sensitive(not busy)
+        self.faces_group.get_header_suffix().set_sensitive(not busy)
+
+    def run_bg(self, fn, done):
+        def worker():
+            try:
+                res = fn()
+            except Exception as e:  # noqa: BLE001 - show any failure as a toast
+                res = (False, str(e))
+            GLib.idle_add(lambda: done(res) and False)
+        threading.Thread(target=worker, daemon=True).start()
+
+    def toast(self, text):
+        self.toasts.add_toast(Adw.Toast(title=GLib.markup_escape_text(text.splitlines()[-1] if text else ""),
+                                        timeout=4))
+
+
+class App(Adw.Application):
+    def __init__(self):
+        super().__init__(application_id=APP_ID, flags=Gio.ApplicationFlags.HANDLES_COMMAND_LINE)
+
+    def do_command_line(self, cmdline):
+        args = cmdline.get_arguments()[1:]
+        page = "settings" if args[:1] == ["settings"] else "faces"
+        win = self.props.active_window
+        if win is None:
+            win = FaceWindow(self, page)
+        elif hasattr(win, "stack"):
+            win.stack.set_visible_child_name(page)
+        win.present()
+        return 0
+
+
+if __name__ == "__main__":
+    sys.exit(App().run(sys.argv))

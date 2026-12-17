@@ -362,7 +362,7 @@ step_git() {
 step_face() {
   log "Face unlock for the lock screen (Howdy built from source; opt-in)"
   sudo FACE_NO_ENROLL=1 "$REPO/scripts/install-face-unlock.sh" install
-  warn "Enroll your face (interactive, needs the camera): sudo $REPO/scripts/face-unlock-manage.sh"
+  warn "Add your face (needs the camera): open the Face unlock app (face-panel, or the face quick toggle)"
 }
 
 # ---------------------------------------------------------------------------

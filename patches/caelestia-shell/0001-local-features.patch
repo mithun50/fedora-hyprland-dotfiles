@@ -1,3 +1,22 @@
+diff --git a/daemons/Shortcuts.qml b/daemons/Shortcuts.qml
+index 68ea28f0..b5469005 100644
+--- a/daemons/Shortcuts.qml
++++ b/daemons/Shortcuts.qml
+@@ -141,6 +141,14 @@ Scope {
+             WindowFactory.create();
+         }
+ 
++        // Open Settings on a page by its label, e.g. `caelestia shell nexus openPage "Face unlock"`
++        function openPage(label: string): void {
++            const idx = PageRegistry.pages.findIndex(p => p.label === label);
++            WindowFactory.create(null, {
++                initialPage: Math.max(0, idx)
++            });
++        }
++
+         target: "nexus"
+     }
+ 
 diff --git a/modules/bar/components/StatusIcons.qml b/modules/bar/components/StatusIcons.qml
 index 90ad09b5..e79ebd8d 100644
 --- a/modules/bar/components/StatusIcons.qml
@@ -927,11 +946,173 @@ index 00000000..30b30d34
 +        }
 +    }
 +}
+diff --git a/modules/nexus/PageCompRegistry.qml b/modules/nexus/PageCompRegistry.qml
+index 1b725a3a..6218969d 100644
+--- a/modules/nexus/PageCompRegistry.qml
++++ b/modules/nexus/PageCompRegistry.qml
+@@ -100,6 +100,14 @@ QtObject {
+         Component {
+             PlaceholderComp {}
+         },
++        Component {
++            // Face unlock (local)
++            StackPage {
++                Component {
++                    FaceUnlockPage {}
++                }
++            }
++        },
+ 
+         // Shell
+         Component {
+diff --git a/modules/nexus/PageRegistry.qml b/modules/nexus/PageRegistry.qml
+index 90de4fb7..d168382e 100644
+--- a/modules/nexus/PageRegistry.qml
++++ b/modules/nexus/PageRegistry.qml
+@@ -56,6 +56,12 @@ QtObject {
+             description: Tr.tr("Manage plugins"),
+             category: "system"
+         },
++        {
++            label: Tr.tr("Face unlock"),
++            icon: "face",
++            description: Tr.tr("Unlock the lock screen with your face"),
++            category: "system"
++        },
+ 
+         // Shell
+         {
+diff --git a/modules/nexus/WindowFactory.qml b/modules/nexus/WindowFactory.qml
+index ad9dfdfe..b8ce4b01 100644
+--- a/modules/nexus/WindowFactory.qml
++++ b/modules/nexus/WindowFactory.qml
+@@ -25,6 +25,8 @@ Singleton {
+         FloatingWindow {
+             id: win
+ 
++            property int initialPage: 0
++
+             color: Colours.tPalette.m3surface
+             surfaceFormat.opaque: false
+ 
+@@ -50,6 +52,7 @@ Singleton {
+                 anchors.fill: parent
+                 nState.screen: win.screen
+                 nState.isWindow: true
++                nState.currentPageIdx: win.initialPage
+                 onClose: win.destroy()
+             }
+ 
+diff --git a/modules/nexus/pages/FaceUnlockPage.qml b/modules/nexus/pages/FaceUnlockPage.qml
+new file mode 100644
+index 00000000..f386145f
+--- /dev/null
++++ b/modules/nexus/pages/FaceUnlockPage.qml
+@@ -0,0 +1,99 @@
++import QtQuick
++import QtQuick.Layouts
++import Caelestia.Config
++import Caelestia.I18n
++import qs.components
++import qs.services
++import qs.modules.nexus.common
++
++// Face unlock (Howdy) for the lock screen. Faces and camera settings are managed in the
++// `face-panel` app (needs an admin password); the lock screen options here are shell.json.
++PageBase {
++    id: root
++
++    title: Tr.tr("Face unlock")
++
++    Component.onCompleted: FaceUnlock.refresh()
++
++    ColumnLayout {
++        anchors.horizontalCenter: parent.horizontalCenter
++        anchors.top: parent.top
++        width: root.cappedWidth
++        spacing: Tokens.spacing.extraSmall / 2
++
++        SectionHeader {
++            first: true
++            text: Tr.tr("Status")
++        }
++
++        InfoRow {
++            first: true
++            icon: FaceUnlock.ready ? "face" : "no_accounts"
++            label: Tr.tr("Face unlock")
++            subtext: !FaceUnlock.installed ? Tr.tr("Not installed: open the app to install it") : FaceUnlock.faceCount === 0 ? Tr.tr("No faces saved yet") : Tr.tr("Ready on the lock screen")
++            value: FaceUnlock.installed ? (FaceUnlock.faceCount === 1 ? Tr.tr("1 face") : Tr.tr("%1 faces").arg(FaceUnlock.faceCount)) : ""
++        }
++
++        RowButton {
++            last: true
++            icon: "manage_accounts"
++            text: FaceUnlock.installed ? Tr.tr("Manage faces") : Tr.tr("Install face unlock")
++            subtext: Tr.tr("Add, re-scan, rename or delete faces; test and measure; camera settings")
++            trailingIcon: "open_in_new"
++            onClicked: FaceUnlock.openPanel("")
++        }
++
++        SectionHeader {
++            text: Tr.tr("Lock screen")
++        }
++
++        ToggleRow {
++            first: true
++            text: Tr.tr("Use face unlock")
++            subtext: Tr.tr("Press Enter on the empty password field to scan; typing cancels it")
++            checked: GlobalConfig.lock.enableFaceAuth
++            onToggled: GlobalConfig.lock.enableFaceAuth = checked
++        }
++
++        ToggleRow {
++            text: Tr.tr("Scan when waking")
++            subtext: Tr.tr("Start a scan automatically after resume from sleep")
++            checked: GlobalConfig.lock.triggerFaceAuthOnWake
++            onToggled: GlobalConfig.lock.triggerFaceAuthOnWake = checked
++        }
++
++        StepperRow {
++            last: true
++            label: Tr.tr("Tries before password only")
++            subtext: Tr.tr("Missed scans before face unlock pauses until the next unlock")
++            value: GlobalConfig.lock.maxFaceAuthTries
++            from: 1
++            to: 10
++            onMoved: v => GlobalConfig.lock.maxFaceAuthTries = v
++        }
++
++        SectionHeader {
++            text: Tr.tr("Camera & recognition")
++        }
++
++        RowButton {
++            first: true
++            last: true
++            icon: "photo_camera"
++            text: Tr.tr("Camera, scan time, strictness")
++            subtext: Tr.tr("System-wide Howdy settings (admin password)")
++            trailingIcon: "open_in_new"
++            disabled: !FaceUnlock.installed
++            onClicked: FaceUnlock.openPanel("settings")
++        }
++
++        InfoRow {
++            Layout.topMargin: Tokens.spacing.large - parent.spacing
++            first: true
++            last: true
++            icon: "shield"
++            label: Tr.tr("Convenience, not strong security")
++            subtext: Tr.tr("A plain webcam has no IR or depth sensor, so a photo can probably fool it. Login, sudo and the login screen always use your password.")
++        }
++    }
++}
 diff --git a/modules/utilities/cards/Toggles.qml b/modules/utilities/cards/Toggles.qml
-index 6cf1669c..9a6fe1fa 100644
+index 6cf1669c..6563f20c 100644
 --- a/modules/utilities/cards/Toggles.qml
 +++ b/modules/utilities/cards/Toggles.qml
-@@ -109,6 +109,62 @@ StyledRect {
+@@ -109,6 +109,74 @@ StyledRect {
                          }
                      }
                  }
@@ -951,6 +1132,18 @@ index 6cf1669c..9a6fe1fa 100644
 +                        checked: Display.mirroring
 +                        enabled: !Display.busy
 +                        onClicked: Display.toggle()
++                    }
++                }
++                DelegateChoice {
++                    roleValue: "faceUnlock"
++                    delegate: Toggle {
++                        icon: FaceUnlock.ready && FaceUnlock.enabled ? "face" : "face_retouching_off"
++                        checked: FaceUnlock.ready && FaceUnlock.enabled
++                        onClicked: {
++                            if (!FaceUnlock.ready)
++                                root.screenState.utilities = false;
++                            FaceUnlock.toggle();
++                        }
 +                    }
 +                }
 +                DelegateChoice {
@@ -1044,6 +1237,77 @@ index 00000000..f95ea5b3
 +                root.mirroring = text().trim() === "mirror";
 +        }
 +        onLoadFailed: root.mirroring = false
++    }
++}
+diff --git a/services/FaceUnlock.qml b/services/FaceUnlock.qml
+new file mode 100644
+index 00000000..52d74f3c
+--- /dev/null
++++ b/services/FaceUnlock.qml
+@@ -0,0 +1,65 @@
++pragma Singleton
++
++import QtQuick
++import Quickshell
++import Quickshell.Io
++import Caelestia.Config
++
++// Face unlock (Howdy) state for the quick toggle and the Settings page.
++// Installed by scripts/install-face-unlock.sh (fedora-hyprland-dotfiles); managed in `face-panel`.
++// The lock screen switch itself is GlobalConfig.lock.enableFaceAuth (shell.json).
++Singleton {
++    id: root
++
++    property bool installed: false
++    property int faceCount: 0
++    readonly property bool enabled: GlobalConfig.lock.enableFaceAuth
++    readonly property bool ready: installed && faceCount > 0
++
++    function setEnabled(on: bool): void {
++        GlobalConfig.lock.enableFaceAuth = on;
++    }
++
++    // Toggle on/off when set up, otherwise open the app to install / add a face
++    function toggle(): void {
++        if (ready)
++            setEnabled(!enabled);
++        else
++            openPanel("");
++    }
++
++    function openPanel(page: string): void {
++        Quickshell.execDetached(page ? ["face-panel", page] : ["face-panel"]);
++    }
++
++    function refresh(): void {
++        check.running = true;
++        models.reload();
++    }
++
++    Process {
++        id: check
++
++        running: true
++        command: ["test", "-x", "/opt/howdy/venv/bin/python3"]
++        onExited: code => root.installed = code === 0
++    }
++
++    // Your own faces (root-owned file with a read ACL for you)
++    FileView {
++        id: models
++
++        path: `/etc/howdy/models/${Quickshell.env("USER")}.dat`
++        watchChanges: true
++        printErrors: false
++        onFileChanged: reload()
++        onLoaded: {
++            try {
++                root.faceCount = JSON.parse(text()).length;
++            } catch (e) {
++                root.faceCount = 0;
++            }
++        }
++        onLoadFailed: root.faceCount = 0
 +    }
 +}
 diff --git a/services/Hotspot.qml b/services/Hotspot.qml

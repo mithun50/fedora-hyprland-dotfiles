@@ -102,6 +102,10 @@ hl.window_rule({ match = { class = "io.github.mithun50.Appearance" }, float = tr
 hl.window_rule({ match = { class = "io.github.mithun50.Appearance" }, opacity = "1 override" })
 hl.bind("SUPER + SHIFT + A", hl.dsp.exec_cmd("look-panel"))
 
+-- Face unlock app (saved faces, camera and lock screen settings)
+hl.window_rule({ match = { class = "io.github.mithun50.FaceUnlock" }, float = true, size = "620 780", center = true })
+hl.window_rule({ match = { class = "io.github.mithun50.FaceUnlock" }, opacity = "1 override" })
+
 -- Minimise: hidden workspace special:minimized, via `minimize`
 hl.bind("SUPER + H", hl.dsp.exec_cmd("minimize"))
 hl.bind("SUPER + CTRL + H", hl.dsp.exec_cmd("minimize last"))

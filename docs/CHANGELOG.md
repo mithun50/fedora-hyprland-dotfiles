@@ -2,6 +2,7 @@
 
 ## 2026-12-17
 ### Added
+- **Face unlock app** (`face-panel`, GTK4/libadwaita): saved faces with re-scan / rename / delete / delete all, guided add with a progress bar, test and measure, user picker, lock screen options (shell.json) and camera settings (scan time, strictness, camera, darkness cut-off, on/off). Changes go through `face-unlock-helper` via pkexec (polkit `io.github.mithun50.faceunlock.manage`, admin password kept for a few minutes; fixed commands, validated arguments). Also: a **face** quick toggle (on/off; opens the app until set up), a **Face unlock** page in Caelestia's Settings, `caelestia shell nexus openPage <label>`, a `>Face unlock` launcher action and a window rule
 - **Face unlock for the lock screen** (opt-in: `./install.sh face`): `scripts/install-face-unlock.sh` builds Howdy (pinned `15329d6`) from source with a private Python 3.12 + pinned pip wheels, sha256-checked dlib models, and installs to `/opt/howdy`; it never touches `/etc/pam.d` (checked), so login, sudo and Plasma Login stay password-only. `scripts/face-unlock-manage.sh` + `facetool.py`: smart multi-angle enrollment, re-scan, rename, delete, test, match measurement, settings, multi-user. Tuned `/etc/howdy/config.ini` (`max_height = 480` fixes Howdy's enroll/compare resolution mismatch). Lock screen: face scan on Enter with an empty field and on wake, 3 tries
 
 ## 2026-12-15 (Lenovo LOQ)

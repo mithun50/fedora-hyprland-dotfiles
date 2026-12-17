@@ -27,14 +27,14 @@ jobs:
           sh -n system/usr/local/libexec/sharing-firewall
           sh -n system/etc/NetworkManager/dispatcher.d/50-hotspot-follow
           bash -n home/.local/bin/hotspot
-          python3 -m py_compile home/.local/bin/router-panel home/.local/bin/theme-sync home/.local/bin/look-panel scripts/facetool.py
+          python3 -m py_compile home/.local/bin/router-panel home/.local/bin/theme-sync home/.local/bin/look-panel scripts/facetool.py home/.local/bin/face-panel
           bash -n home/.local/bin/theme
           bash -n home/.local/bin/wallpapers-import
           bash -n home/.local/bin/fanctl
           bash -n home/.local/bin/minimize
           bash -n home/.local/bin/display-mode
           bash -n scripts/install-kali.sh
-          bash -n scripts/install-face-unlock.sh scripts/face-unlock-manage.sh
+          bash -n scripts/install-face-unlock.sh scripts/face-unlock-manage.sh system/usr/local/libexec/face-unlock-helper
           sh -n kali/system/usr/local/bin/hyprland-session
           sh -n kali/system/etc/grub.d/42_intel_graphics_only
           bash -n scripts/machine.sh
@@ -47,7 +47,7 @@ jobs:
             system/usr/local/bin/power-profile-auto \
             system/usr/lib/systemd/system-sleep/50-hyprland-wake-screen \
             home/.local/bin/nvidia-run \
-            system/usr/local/libexec/hotspot-ap system/usr/local/libexec/sharing-firewall home/.local/bin/hotspot \
+            system/usr/local/libexec/hotspot-ap system/usr/local/libexec/sharing-firewall system/usr/local/libexec/face-unlock-helper home/.local/bin/hotspot \
             home/.local/bin/theme home/.local/bin/wallpapers-import home/.local/bin/fanctl home/.local/bin/minimize home/.local/bin/display-mode \
             scripts/install-kali.sh kali/system/usr/local/bin/hyprland-session \
             machines/*/home/.local/bin/*

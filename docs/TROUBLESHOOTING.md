@@ -200,10 +200,14 @@ The usual fix is to give Hyprland only the Intel GPU (`AQ_DRM_DEVICES`) and forc
 **The Howdy COPR doesn't install** (`principis/howdy-beta`: *nothing provides python(abi) = 3.14*, or a missing `dlib` package): that package doesn't fit Fedora 45. Don't use it. `scripts/install-face-unlock.sh` builds Howdy from source against its own Python 3.12 and removes the COPR repo if an earlier attempt added it.
 
 **The test says "no match" / the lock screen never unlocks:**
-1. Run `sudo scripts/face-unlock-manage.sh` → **7b Measure**. It prints your best distance and the cut-off (`certainty / 10`, 0.35 by default). Under the cut-off = it unlocks.
+1. Face unlock app → **Measure match quality** (or `sudo scripts/face-unlock-manage.sh` → **7b**). It prints your best distance and the cut-off (`certainty / 10`, 0.35 by default). Under the cut-off = it unlocks.
 2. A little over: add another face in the current light (**2**, smart), or re-scan the old one (**3**). Raising strictness in Settings (`certainty` 3.5 → 4) also helps but makes other faces more likely to pass.
 3. Way over on every scan: check `max_height = 480` in `/etc/howdy/config.ini`. Howdy enrolls at the camera's 480p but compares at `max_height` (upstream default 320), so with 320 nothing matches. The repo's config already has 480.
 
 **"Too dark" / dark frames:** the webcam has no IR light, so it needs some light on your face. Turn on a lamp or raise screen brightness. Frames darker than `dark_threshold` (60 % of pixels in the darkest band) are skipped; raising it in Settings lets darker frames through, but they match worse.
 
-**Wrong camera:** `ls /dev/video*`, then Settings → Camera device (the main webcam is usually `/dev/video0`).
+**Wrong camera:** `ls /dev/video*`, then the app's Settings tab → Camera (or the manager's Settings → Camera device) (the main webcam is usually `/dev/video0`).
+
+**The app doesn't ask for a password / says "Cancelled" straight away:** pkexec needs a polkit agent. `pgrep -a hyprpolkitagent` should show one (it's started with the session). If the action is missing, `pkaction --action-id io.github.mithun50.faceunlock.manage` prints nothing: re-run `./install.sh face` (or `./install.sh system`).
+
+**The quick toggle opens the app instead of switching:** it does that until face unlock is installed and at least one face is saved. After that it turns face unlock on and off.

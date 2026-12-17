@@ -30,7 +30,7 @@ Steps (run in this order by default): `repos packages nvidia fonts caelestia sys
 | Scaling | 125%, the same as Windows' default on a 15.6" 1080p panel |
 | Login | Plasma Login auto-logs into Hyprland, then Caelestia locks right away (the LUKS passphrase still protects boot) |
 | Lock screen | Caelestia lock using the current wallpaper |
-| Face unlock | Optional (`./install.sh face`): Howdy built from source, lock screen only; login and sudo stay password-only. See [USAGE](docs/USAGE.md#face-unlock-optional) |
+| Face unlock | Optional (`./install.sh face`): Howdy built from source, lock screen only; login and sudo stay password-only. **Face unlock app** (`face-panel`), a quick toggle and a Settings page. See [USAGE](docs/USAGE.md#face-unlock-optional) |
 | Settings GUI | `hyprmod` (GTK4) writes to `~/.config/hypr/hyprland-gui.lua` |
 
 Personal overrides live in `~/.config/caelestia/` and survive updates to the Caelestia dots:
@@ -50,6 +50,9 @@ Hyprland has no minimise, so `minimize` moves windows to a hidden workspace (`sp
 
 ### Mirror the screen over HDMI
 Hyprland extends the desktop onto an external screen, so a TV or projector only shows an empty workspace. The **screen** quick toggle (or `SUPER+SHIFT+P`, or `display-mode mirror|extend|toggle`) switches HDMI to mirror the laptop panel and back. The mode is saved and applies to screens plugged in later.
+
+### Face unlock (optional)
+`./install.sh face` builds Howdy and sets up face unlock for the lock screen only. The **Face unlock app** (`face-panel`; launcher `>Face unlock`) adds, re-scans, renames and deletes faces with a guided scan, tests and measures recognition, and changes camera settings (admin password via polkit). The **face** quick toggle turns it on/off, and Caelestia's Settings has a **Face unlock** page.
 
 ### Themes & wallpapers
 **Appearance app** (`SUPER+SHIFT+A`, launcher **Appearance** or `>appearance`):

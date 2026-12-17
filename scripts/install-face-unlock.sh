@@ -132,11 +132,16 @@ install_all() {
   chown -R root:root /opt/howdy; chmod -R go-w /opt/howdy
   install -m 755 "$B/stage/usr/lib64/security/pam_howdy.so" /usr/lib64/security/pam_howdy.so
   ln -sfn /opt/howdy/bin/howdy /usr/local/bin/howdy   # Caelestia's lock screen checks `command -v howdy`
+  # Root side of the Face unlock app (face-panel), allowed through pkexec with an admin password
+  install -Dm755 "$REPO/system/usr/local/libexec/face-unlock-helper" /usr/local/libexec/face-unlock-helper
+  install -Dm644 "$REPO/system/usr/share/polkit-1/actions/io.github.mithun50.faceunlock.policy" \
+    /usr/share/polkit-1/actions/io.github.mithun50.faceunlock.policy
 
   install -d -m 755 /etc/howdy /etc/howdy/models
   [[ -f /etc/howdy/config.ini ]] || install -m 644 "$REPO/system/etc/howdy/config.ini" /etc/howdy/config.ini
   local u; for u in /etc/howdy/models/*.dat; do [[ -f $u ]] && model_perms "$(basename "$u" .dat)"; done
-  restorecon -R /opt/howdy /etc/howdy /usr/lib64/security/pam_howdy.so /usr/local/bin/howdy 2>/dev/null || true
+  restorecon -R /opt/howdy /etc/howdy /usr/lib64/security/pam_howdy.so /usr/local/bin/howdy \
+    /usr/local/libexec/face-unlock-helper /usr/share/polkit-1/actions/io.github.mithun50.faceunlock.policy 2>/dev/null || true
 
   [[ "$(pam_sum)" == "$before" ]] || die "/etc/pam.d changed unexpectedly - stopping (this script never touches it)"
   echo "  /etc/pam.d untouched: login, sudo and the login manager stay password-only."
@@ -147,7 +152,8 @@ case "$cmd" in
   add)  [[ -n "${2:-}" ]] || die "usage: $0 add <user>"; enroll "$2"; live_test "$2"; exit 0 ;;
   test) live_test "${2:-${REAL_USER:?usage: $0 test <user>}}"; exit 0 ;;
   uninstall)
-    rm -f /usr/local/bin/howdy /usr/lib64/security/pam_howdy.so
+    rm -f /usr/local/bin/howdy /usr/lib64/security/pam_howdy.so /usr/local/libexec/face-unlock-helper \
+      /usr/share/polkit-1/actions/io.github.mithun50.faceunlock.policy
     rm -rf /opt/howdy
     read -rp "Also delete saved faces and config in /etc/howdy? [y/N] " a
     [[ "${a,,}" == y ]] && rm -rf /etc/howdy
@@ -173,7 +179,7 @@ build "$B/b"
 install_all "$B/b"
 
 if [[ ${FACE_NO_ENROLL:-0} == 1 ]]; then
-  echo; echo "Installed. Enroll your face with:  sudo $REPO/scripts/face-unlock-manage.sh"
+  echo; echo "Installed. Add your face in the Face unlock app (face-panel), or: sudo $REPO/scripts/face-unlock-manage.sh"
   exit 0
 fi
 if [[ -s /etc/howdy/models/$REAL_USER.dat ]]; then
@@ -188,5 +194,6 @@ Done. Lock with SUPER+L, then:
   - press Enter on the empty password field -> scans (max 3 s); typing cancels it
   - waking from suspend also scans
   - or just type your password; after 3 misses it's password only
-Manage faces/settings/other users: sudo $REPO/scripts/face-unlock-manage.sh
+Manage faces and settings: the Face unlock app (face-panel, launcher ">Face unlock",
+the face quick toggle, Settings -> Face unlock), or in a terminal: sudo $REPO/scripts/face-unlock-manage.sh
 EOF
