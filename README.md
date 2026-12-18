@@ -51,6 +51,9 @@ Hyprland has no minimise, so `minimize` moves windows to a hidden workspace (`sp
 ### Mirror the screen over HDMI
 Hyprland extends the desktop onto an external screen, so a TV or projector only shows an empty workspace. The **screen** quick toggle (or `SUPER+SHIFT+P`, or `display-mode mirror|extend|toggle`) switches HDMI to mirror the laptop panel and back. The mode is saved and applies to screens plugged in later.
 
+### Tasks
+Open **Tasks** (`SUPER+Escape`, the heartbeat quick toggle, or `>Tasks`) to see what's running in the background and stop it. Processes are grouped by program with memory, CPU and project folder, and you can End or Force kill them. It also lists listening ports (flagging ones open to the network), running services (stop/restart) and Docker containers (start/stop, or Docker itself).
+
 ### Face unlock (optional)
 `./install.sh face` builds Howdy and sets up face unlock for the lock screen only. The **Face unlock app** (`face-panel`; launcher `>Face unlock`) adds, re-scans, renames and deletes faces with a guided scan, tests and measures recognition, and changes camera settings (admin password via polkit). The **face** quick toggle turns it on/off, and Caelestia's Settings has a **Face unlock** page.
 
@@ -167,7 +170,7 @@ Caelestia shows only one GPU, and its generic probe reads `gpu_busy_percent` (AM
 | `SUPER+H` | Minimise window | `SUPER+CTRL+H` | Restore last minimised |
 | `SUPER+ALT+H` | Pick a minimised window | `SUPER+,` | Tab group (windows as tabs) |
 | `SUPER+ALT+W` | Light / dark mode | `SUPER+SHIFT+A` | Appearance (wallpapers & themes) |
-| `SUPER+SHIFT+P` | Mirror / extend external screen | | |
+| `SUPER+SHIFT+P` | Mirror / extend external screen | `SUPER+Escape` | Tasks (background programs, ports, services, containers) |
 | Hold right mouse (in Claude Code) | Push-to-talk, same as holding Space | | |
 
 Full list: `~/.config/hypr/hyprland/keybinds.lua` and `~/.config/hypr/variables.lua`.

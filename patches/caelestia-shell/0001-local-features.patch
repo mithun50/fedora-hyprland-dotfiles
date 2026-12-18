@@ -1109,10 +1109,18 @@ index 00000000..f386145f
 +    }
 +}
 diff --git a/modules/utilities/cards/Toggles.qml b/modules/utilities/cards/Toggles.qml
-index 6cf1669c..6563f20c 100644
+index 6cf1669c..9d291394 100644
 --- a/modules/utilities/cards/Toggles.qml
 +++ b/modules/utilities/cards/Toggles.qml
-@@ -109,6 +109,74 @@ StyledRect {
+@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
+ 
+ import QtQuick
+ import QtQuick.Layouts
++import Quickshell
+ import Quickshell.Bluetooth
+ import Caelestia.Components
+ import Caelestia.Config
+@@ -109,6 +110,86 @@ StyledRect {
                          }
                      }
                  }
@@ -1181,6 +1189,18 @@ index 6cf1669c..6563f20c 100644
 +                        onClicked: {
 +                            root.screenState.utilities = false;
 +                            Look.openAppearance();
++                        }
++                    }
++                }
++                DelegateChoice {
++                    roleValue: "tasks"
++                    delegate: Toggle {
++                        icon: "monitor_heart"
++                        isToggle: false
++                        inactiveOnColour: Colours.palette.m3onSurfaceVariant
++                        onClicked: {
++                            root.screenState.utilities = false;
++                            Quickshell.execDetached(["task-panel"]);
 +                        }
 +                    }
 +                }

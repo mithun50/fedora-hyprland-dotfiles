@@ -213,6 +213,25 @@ fanctl profile balanced     # power-saver | balanced | performance
 ```
 Max mode lasts until you switch back or reboot. HP doesn't expose a custom fan curve to Linux on this model, only Auto or Max.
 
+## Tasks: what's running in the background
+
+The **Tasks** app shows what's using memory, CPU and ports, and stops what you don't need. Open it with `SUPER+Escape`, the **Tasks** quick toggle (heartbeat icon), the launcher (`>Tasks`) or `task-panel [processes|ports|services|containers]`. (`CTRL+SHIFT+Escape` still opens btop.)
+
+| Tab | Shows | You can |
+|---|---|---|
+| Processes | Programs grouped by name: memory, CPU, how long they've run, the project folder they were started in. Expand a group for each process and its full command. Search, sort by memory / CPU / name / count, **All users** adds root and system processes | **End** (asks it to quit, SIGTERM). If it's still running 4 s later, a **Force kill** button appears (SIGKILL). Other users' processes ask for your admin password |
+| Ports | Listening TCP ports, which program owns them and its folder. **network** (orange) = other devices on your Wi-Fi or hotspot can connect; **local** = only this laptop | End the program behind a port |
+| Services | Running user and system services | Stop / Restart. System services ask for your password (polkit). Services the desktop needs (D-Bus, PipeWire, portals, polkit, NetworkManager, logind…) have a lock and no buttons |
+| Containers | Docker and its containers | Start / stop each container, **Stop all containers**, start or stop Docker itself |
+
+The header shows memory used and available, swap and load, refreshed every 2 seconds.
+
+Notes:
+- Desktop pieces (Hyprland, Caelestia `qs`, PipeWire, kitty, the portals…) are marked *system*, and ending them asks first: it can close windows, cut sound or log you out.
+- Stopping Docker also stops `docker.socket`, so a stray `docker` command doesn't start it again. After a reboot it's back to starting on demand. The Containers tab never runs `docker` while Docker is stopped, so opening it doesn't wake Docker.
+- Stopped containers keep their data. Start them in the app or with `docker compose up -d`.
+- Typical memory hogs: a Gradle daemon from an Android/Flutter build (Java, ~3 GB; `./gradlew --stop`), `next dev` servers (2–3 GB), Chrome.
+
 ## Memory
 
 ```bash

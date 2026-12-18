@@ -106,6 +106,11 @@ hl.bind("SUPER + SHIFT + A", hl.dsp.exec_cmd("look-panel"))
 hl.window_rule({ match = { class = "io.github.mithun50.FaceUnlock" }, float = true, size = "620 780", center = true })
 hl.window_rule({ match = { class = "io.github.mithun50.FaceUnlock" }, opacity = "1 override" })
 
+-- Tasks app (background programs, ports, services, containers)
+hl.window_rule({ match = { class = "io.github.mithun50.Tasks" }, float = true, size = "760 820", center = true })
+hl.window_rule({ match = { class = "io.github.mithun50.Tasks" }, opacity = "1 override" })
+hl.bind("SUPER + Escape", hl.dsp.exec_cmd("task-panel"))
+
 -- Minimise: hidden workspace special:minimized, via `minimize`
 hl.bind("SUPER + H", hl.dsp.exec_cmd("minimize"))
 hl.bind("SUPER + CTRL + H", hl.dsp.exec_cmd("minimize last"))

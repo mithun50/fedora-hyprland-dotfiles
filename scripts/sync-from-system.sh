@@ -54,7 +54,7 @@ cp "$HOME/.config/fish/functions/"*.fish "$H/.config/fish/functions/"
 for f in "$HOME/.config/autostart/"*.desktop; do
   grep -qx 'Hidden=true' "$f" && install -m644 "$f" "$H/.config/autostart/"
 done
-for b in nvidia-run hotspot router-panel look-panel theme theme-sync wallpapers-import fanctl minimize display-mode face-panel; do cp "$HOME/.local/bin/$b" "$H/.local/bin/"; done
+for b in nvidia-run hotspot router-panel look-panel theme theme-sync wallpapers-import fanctl minimize display-mode face-panel task-panel; do cp "$HOME/.local/bin/$b" "$H/.local/bin/"; done
 mkdir -p "$H/.config/systemd/user"
 cp "$HOME/.config/systemd/user/wallpaper-rotate."{service,timer} "$H/.config/systemd/user/"
 cp "$HOME/.config/caelestia/cli.json" "$H/.config/caelestia/"

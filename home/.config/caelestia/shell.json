@@ -129,6 +129,14 @@
                 ]
             },
             {
+                "name": "Tasks",
+                "icon": "monitor_heart",
+                "description": "Running programs, ports, services and containers; end what you don't need (SUPER+Escape)",
+                "command": [
+                    "task-panel"
+                ]
+            },
+            {
                 "name": "Dynamic colours",
                 "icon": "auto_awesome",
                 "description": "Colour the whole desktop from the wallpaper",
@@ -356,6 +364,10 @@
             {
                 "id": "wallpaperPlaying",
                 "enabled": false
+            },
+            {
+                "id": "tasks",
+                "enabled": true
             },
             {
                 "id": "settings",

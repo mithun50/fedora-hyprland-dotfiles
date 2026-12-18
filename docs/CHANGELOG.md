@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-18
+### Added
+- **Tasks app** (`task-panel`, GTK4/libadwaita, `SUPER+Escape`, a *Tasks* quick toggle, `>Tasks` launcher action). It has four tabs:
+  - **Processes:** grouped by program, with memory, CPU, uptime and project folder; search and sort. End sends SIGTERM, with a Force kill (SIGKILL) offer if the program is still running after 4 s. Desktop-critical programs ask first, and other users' processes go through pkexec.
+  - **Ports:** listening TCP ports with their owner, and ports open to the network flagged.
+  - **Services:** user and system services with stop and restart; core desktop units are protected.
+  - **Containers:** Docker containers with start, stop and stop all, plus Docker on/off. Docker is never woken through `docker.socket`.
+
 ## 2026-12-17
 ### Added
 - **Face unlock app** (`face-panel`, GTK4/libadwaita): saved faces with re-scan / rename / delete / delete all, guided add with a progress bar, test and measure, user picker, lock screen options (shell.json) and camera settings (scan time, strictness, camera, darkness cut-off, on/off). Changes go through `face-unlock-helper` via pkexec (polkit `io.github.mithun50.faceunlock.manage`, admin password kept for a few minutes; fixed commands, validated arguments). Also: a **face** quick toggle (on/off; opens the app until set up), a **Face unlock** page in Caelestia's Settings, `caelestia shell nexus openPage <label>`, a `>Face unlock` launcher action and a window rule

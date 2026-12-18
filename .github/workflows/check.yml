@@ -27,7 +27,7 @@ jobs:
           sh -n system/usr/local/libexec/sharing-firewall
           sh -n system/etc/NetworkManager/dispatcher.d/50-hotspot-follow
           bash -n home/.local/bin/hotspot
-          python3 -m py_compile home/.local/bin/router-panel home/.local/bin/theme-sync home/.local/bin/look-panel scripts/facetool.py home/.local/bin/face-panel
+          python3 -m py_compile home/.local/bin/router-panel home/.local/bin/theme-sync home/.local/bin/look-panel scripts/facetool.py home/.local/bin/face-panel home/.local/bin/task-panel
           bash -n home/.local/bin/theme
           bash -n home/.local/bin/wallpapers-import
           bash -n home/.local/bin/fanctl
